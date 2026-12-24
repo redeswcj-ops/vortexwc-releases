@@ -1,0 +1,220 @@
+package com.vortexwc.app
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // On rotation Android delivers the original intent again: only the first time counts.
+        if (savedInstanceState == null) receive(intent)
+        // Links shared while the app is already open (launchMode is singleTask).
+        addOnNewIntentListener { receive(it) }
+
+        setContent {
+            VortexWCTheme {
+                VortexWCScreen(viewModel)
+            }
+        }
+    }
+
+    private fun receive(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            // Some apps send styled text, which getStringExtra would drop.
+            viewModel.receiveText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
+        }
+    }
+}
+
+@Composable
+fun VortexWCTheme(content: @Composable () -> Unit) {
+    val colors = lightColorScheme(
+        primary = Color(0xFF2563EB),
+        secondary = Color(0xFF0EA5E9),
+        background = Color(0xFFF4F7FB),
+        surface = Color(0xFFFFFFFF),
+        onPrimary = Color.White,
+        onBackground = Color(0xFF0F172A),
+        onSurface = Color(0xFF0F172A),
+    )
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun VortexWCScreen(viewModel: MainViewModel) {
+    val task = viewModel.task
+    val clipboard = LocalClipboardManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    val preview = viewModel.preview
+    val gallery = viewModel.gallery
+    val list = viewModel.list
+    val search = {
+        keyboard?.hide()
+        viewModel.search()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFEFF6FF), Color(0xFFF4F7FB))
+                )
+            )
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Header
+        Column {
+            // The button goes below the name when the text is large.
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "VortexWC",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF2563EB)
+                )
+                OutlinedButton(
+                    onClick = { context.startActivity(Intent(context, AccountsActivity::class.java)) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Mis cuentas")
+                }
+            }
+            Text(
+                text = "Descarga vídeos, música e imágenes directo en tu teléfono (con tu propia conexión)",
+                fontSize = 14.sp,
+                color = Color(0xFF5B6B82)
+            )
+        }
+
+        MainCard {
+            OutlinedTextField(
+                value = viewModel.url,
+                onValueChange = viewModel::changeUrl,
+                label = { Text("Enlace") },
+                placeholder = { Text("https://…") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { search() }),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { viewModel.receiveText(clipboard.getText()?.text) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Pegar")
+                }
+                OutlinedButton(
+                    onClick = { viewModel.changeUrl("") },
+                    enabled = viewModel.url.isNotEmpty(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Limpiar")
+                }
+            }
+            val buttonModifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+            if (task == Task.INSPECTING) {
+                OutlinedButton(
+                    onClick = viewModel::cancelSearch,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = buttonModifier
+                ) {
+                    Text("Cancelar búsqueda", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    onClick = search,
+                    enabled = task == null,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = buttonModifier
+                ) {
+                    Text("Buscar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (preview == null && gallery == null && list == null) StatusBlock(viewModel)
+        }
+
+        when {
+            preview != null -> PreviewCard(viewModel, preview)
+            gallery != null -> GalleryCard(viewModel, gallery)
+            list != null -> ListCard(viewModel, list)
+        }
+
+        // Info Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE0F2FE)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Consejo rápido",
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0369A1),
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "También puedes pulsar «Compartir» desde YouTube, TikTok o Instagram y elegir VortexWC para ver las opciones al instante.",
+                    color = Color(0xFF0C4A6E),
+                    fontSize = 13.sp
+                )
+            }
+        }
+
+        // yt-dlp must keep up with the changes of each website
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = viewModel.engineStatus,
+                fontSize = 12.sp,
+                color = Color(0xFF5B6B82),
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = viewModel::updateEngine, enabled = !viewModel.updatingEngine) {
+                Text("Actualizar motor", fontSize = 12.sp)
+            }
+        }
+    }
+}
