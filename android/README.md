@@ -12,6 +12,8 @@ Requiere JDK 17, Gradle 8.7, Python 3 con pip y el SDK de Android 34.
 gradle testDebugUnitTest assembleDebug
 ```
 
+Para firmar una versión `release` con tu propia clave, indica la ruta de tu archivo de propiedades con `-PVORTEX_FIRMA=ruta`.
+
 Los paquetes de Python y yt-dlp se descargan durante la compilación, con versión y huella fijas (`app/src/main/python/requirements.txt` y `app/build.gradle.kts`).
 
 ## Componentes de otros proyectos incluidos en el APK
@@ -28,3 +30,7 @@ Los paquetes de Python y yt-dlp se descargan durante la compilación, con versi�
 | idna | BSD-3-Clause | https://github.com/kjd/idna |
 | charset-normalizer | MIT | https://github.com/jawah/charset_normalizer |
 | AndroidX, Jetpack Compose, Kotlin y Coil | Apache-2.0 | https://github.com/androidx/androidx, https://github.com/JetBrains/kotlin, https://github.com/coil-kt/coil |
+
+La app muestra la lista completa y los textos en su pantalla «Licencias».
+
+`app/src/main/python/vortex_gallery.py`, que usa gallery-dl en un proceso aparte, puede usarse también con la GPL versión 2.

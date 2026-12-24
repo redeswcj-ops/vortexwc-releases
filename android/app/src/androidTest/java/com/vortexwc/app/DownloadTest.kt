@@ -14,6 +14,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -24,12 +25,14 @@ class DownloadTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as Application
     private val youtube = "https://www.youtube.com/watch?v=jNQXAC9IVRw"
-    /** Any public reel: am instrument -e reel <link> … Without it, its tests are skipped. */
-    private val reel by lazy {
-        val link = InstrumentationRegistry.getArguments().getString("reel").orEmpty()
-        org.junit.Assume.assumeTrue("No reel given", link.isNotEmpty())
-        link
-    }
+
+    /** Link of a public Instagram reel, only for this run: -e reel https://… Without it, its tests are skipped. */
+    private val reel: String
+        get() {
+            val link = InstrumentationRegistry.getArguments().getString("reel")
+            assumeTrue("Falta el argumento «reel»", !link.isNullOrBlank())
+            return link!!
+        }
     private val vimeo = "https://vimeo.com/22439234"
     private val commons = "https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_Trailer_400p.ogv"
 

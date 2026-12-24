@@ -216,5 +216,11 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                 Text("Actualizar motor", fontSize = 12.sp)
             }
         }
+        TextButton(
+            onClick = { context.startActivity(Intent(context, LicensesActivity::class.java)) },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text("Licencias", fontSize = 12.sp)
+        }
     }
 }

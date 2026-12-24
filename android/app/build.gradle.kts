@@ -1,6 +1,7 @@
 import org.gradle.process.ExecOperations
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
@@ -15,6 +16,36 @@ plugins {
 val ytDlpVersion = "2026.12.12"
 val ytDlpSha256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
 
+// Release signature: VORTEX_FIRMA (Gradle property or environment variable) is the path of a
+// file with storeFile, storePassword, keyAlias and keyPassword. That file never goes in the repository.
+val signingFile = providers.gradleProperty("VORTEX_FIRMA")
+    .orElse(providers.environmentVariable("VORTEX_FIRMA"))
+    .orNull?.takeIf { it.isNotBlank() }?.let { file(it) }
+val signingKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val signing = Properties().apply {
+    if (signingFile?.isFile == true) signingFile.inputStream().use { load(it) }
+}
+val signingStore = signing.getProperty("storeFile")?.let { signingFile!!.parentFile.resolve(it) }
+
+/** Why a release cannot be signed, or null if it can. It never includes the values. */
+val signingProblem: String? = when {
+    signingFile == null -> "falta VORTEX_FIRMA, con la ruta del archivo firma.properties"
+    !signingFile.isFile -> "VORTEX_FIRMA apunta a un archivo que no existe"
+    signingKeys.any { signing.getProperty(it).isNullOrBlank() } ->
+        "al archivo de VORTEX_FIRMA le falta " + signingKeys.filter { signing.getProperty(it).isNullOrBlank() }.joinToString()
+    !signingStore!!.isFile -> "no existe el almacén de claves (storeFile) indicado en el archivo de VORTEX_FIRMA"
+    else -> null
+}
+
+// A release without its own signature must not exist, neither unsigned nor with the debug one.
+gradle.taskGraph.whenReady {
+    val packagesRelease = listOf("packageRelease", "packageReleaseBundle", "signReleaseBundle")
+        .any { hasTask("${project.path}:$it") }
+    if (packagesRelease && signingProblem != null) {
+        throw GradleException("No se puede firmar la versión release: $signingProblem.")
+    }
+}
+
 android {
     namespace = "com.vortexwc.app"
     compileSdk = 34
@@ -23,8 +54,8 @@ android {
         applicationId = "com.vortexwc.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
         buildConfigField("String", "YTDLP_VERSION", "\"$ytDlpVersion\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -33,8 +64,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (signingProblem == null) {
+            create("release") {
+                storeFile = signingStore
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            isDebuggable = false
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
