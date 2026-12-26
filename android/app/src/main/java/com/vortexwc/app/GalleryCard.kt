@@ -4,17 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,15 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
@@ -47,35 +50,24 @@ fun GalleryCard(viewModel: MainViewModel, gallery: Gallery) {
 
     val withStorage = rememberStorageAccess(viewModel)
 
+    BackToList(viewModel)
     MainCard {
-        BackToList(viewModel)
         Text(
             text = gallery.title,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleLarge,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        if (gallery.notice != null) {
-            Text(text = gallery.notice.text(), fontSize = 13.sp, color = Color(0xFF92400E))
-        }
+        gallery.notice?.let { Warning(it.text()) }
         if (gallery.truncated) {
-            Text(
-                text = pluralStringResource(R.plurals.gallery_truncated, gallery.items.size, gallery.items.size),
-                fontSize = 13.sp,
-                color = Color(0xFF92400E)
-            )
+            Warning(pluralStringResource(R.plurals.gallery_truncated, gallery.items.size, gallery.items.size))
         }
-        if (gallery.usedAccount) {
-            Text(
-                text = stringResource(R.string.gallery_account),
-                fontSize = 13.sp,
-                color = Color(0xFF92400E)
-            )
-        }
+        if (gallery.usedAccount) Warning(stringResource(R.string.gallery_account))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.gallery_selected, selected.size, gallery.items.size),
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
+                color = mutedColor,
                 modifier = Modifier.weight(1f)
             )
             val allSelected = selected.size == gallery.items.size
@@ -85,43 +77,41 @@ fun GalleryCard(viewModel: MainViewModel, gallery: Gallery) {
                 },
                 enabled = idle
             ) {
-                Text(if (allSelected) stringResource(R.string.gallery_none) else stringResource(R.string.gallery_all))
+                Text(stringResource(if (allSelected) R.string.gallery_none else R.string.gallery_all))
             }
         }
 
-        gallery.items.indices.chunked(COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { index ->
-                    GalleryCell(
-                        item = gallery.items[index],
-                        description = stringResource(
-                            R.string.gallery_position,
-                            stringResource(if (gallery.items[index].isVideo) R.string.video else R.string.image),
-                            index + 1,
-                            gallery.items.size,
-                        ),
-                        isSelected = index in selected,
-                        enabled = idle,
-                        onToggle = { checked ->
-                            viewModel.selected = if (checked) selected + index else selected - index
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            gallery.items.indices.chunked(COLUMNS).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { index ->
+                        GalleryCell(
+                            item = gallery.items[index],
+                            description = stringResource(
+                                R.string.gallery_position,
+                                stringResource(if (gallery.items[index].isVideo) R.string.video else R.string.image),
+                                index + 1,
+                                gallery.items.size,
+                            ),
+                            isSelected = index in selected,
+                            enabled = idle,
+                            onToggle = { checked ->
+                                viewModel.selected = if (checked) selected + index else selected - index
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(COLUMNS - row.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
-                repeat(COLUMNS - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
 
-        Button(
-            onClick = { withStorage(viewModel::saveSelected) },
+        MainButton(
+            text = stringResource(R.string.gallery_save, selected.size),
             enabled = idle && selected.isNotEmpty(),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-        ) {
-            Text(stringResource(R.string.gallery_save, selected.size), fontWeight = FontWeight.Bold)
-        }
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { withStorage(viewModel::saveSelected) }
+        )
         StatusBlock(viewModel)
     }
 }
@@ -141,8 +131,7 @@ private fun GalleryCell(
         modifier = modifier
             .aspectRatio(1f)
             .clip(shape)
-            .background(Color(0xFFE2E8F0))
-            .border(3.dp, if (isSelected) Color(0xFF2563EB) else Color.Transparent, shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .toggleable(value = isSelected, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
             .semantics { contentDescription = description }
     ) {
@@ -163,30 +152,40 @@ private fun GalleryCell(
                 model = request,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp)
+                modifier = Modifier.fillMaxSize()
             )
         }
         if (item.isVideo) {
-            Text(
-                text = stringResource(R.string.video),
-                color = Color.White,
-                fontSize = 11.sp,
+            Icon(
+                painterResource(R.drawable.ic_play),
+                contentDescription = null,
+                tint = Color.White,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(6.dp)
-                    .background(Color(0xB3000000), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .size(24.dp)
+                    .background(Color(0x99000000), CircleShape)
+                    .padding(4.dp)
             )
         }
-        Checkbox(
-            checked = isSelected,
-            onCheckedChange = null,
+        // The white ring stands out on any picture.
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(6.dp)
-                .background(Color(0xCCFFFFFF), RoundedCornerShape(4.dp))
-        )
+                .size(24.dp)
+                .background(if (isSelected) Color(0xFF1D5BDB) else Color(0x66000000), CircleShape)
+                .border(1.5.dp, Color.White, CircleShape)
+        ) {
+            if (isSelected) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
     }
 }

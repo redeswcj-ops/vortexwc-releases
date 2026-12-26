@@ -8,39 +8,39 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 
 /** Where the source code of the app is offered. */
 const val SOURCE_CODE_URL = "https://github.com/redeswcj-ops/vortexwc-releases/tree/main/android"
+
+private val LIST_EDGES = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp)
 
 /** Codes of index.json and the text of each one. */
 internal val LICENSE_GROUPS = mapOf(
@@ -109,7 +109,8 @@ class LicensesActivity : LocalizedActivity() {
 
 @Composable
 private fun LicensesScreen(onClose: () -> Unit) {
-    val assets = LocalContext.current.assets
+    val context = LocalContext.current
+    val assets = context.assets
     fun read(file: String) = assets.open("licenses/$file").bufferedReader().use { it.readText() }
 
     val components = remember { parseLicenses(read("index.json")) }
@@ -117,41 +118,38 @@ private fun LicensesScreen(onClose: () -> Unit) {
     val listState = rememberLazyListState()
     val open = components.find { it.name == openName }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Screen {
         if (open == null) {
-            Header(stringResource(R.string.licenses_title), onClose)
-            LazyColumn(state = listState, contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 24.dp)) {
+            LazyColumn(state = listState, contentPadding = LIST_EDGES, modifier = Modifier.navigationBarsPadding()) {
                 item {
-                    Text(
-                        text = stringResource(R.string.licenses_intro, BuildConfig.VERSION_NAME),
-                        fontSize = 14.sp,
-                        color = Color(0xFF475569)
-                    )
-                    Link(stringResource(R.string.about_source, SOURCE_CODE_URL.removePrefix("https://")), SOURCE_CODE_URL)
+                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Header(stringResource(R.string.licenses_title), stringResource(R.string.back), onClose)
+                        Text(
+                            text = stringResource(R.string.licenses_intro, BuildConfig.VERSION_NAME),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = mutedColor,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        Group { LinkRow(stringResource(R.string.about_source), SOURCE_CODE_URL, R.drawable.ic_code) }
+                    }
                 }
                 components.groupBy { it.group }.forEach { (group, members) ->
                     item {
-                        Text(
-                            text = stringResource(LICENSE_GROUPS.getValue(group)),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 20.dp, bottom = 4.dp)
-                        )
+                        GroupTitle(stringResource(LICENSE_GROUPS.getValue(group)), Modifier.padding(top = 28.dp, bottom = 8.dp))
                     }
-                    items(members) { component ->
+                    itemsIndexed(members) { index, component ->
+                        // Each row is drawn on its own, so the ends of the card are rounded here.
+                        val top = if (index == 0) 20.dp else 0.dp
+                        val bottom = if (index == members.lastIndex) 20.dp else 0.dp
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { openName = component.name }
-                                .padding(vertical = 10.dp)
+                                .clip(RoundedCornerShape(top, top, bottom, bottom))
+                                .background(MaterialTheme.colorScheme.surface)
                         ) {
-                            Text(component.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(licenseName(component.license), fontSize = 13.sp, color = Color(0xFF475569))
+                            if (index > 0) RowDivider()
+                            GroupRow(component.title, detail = licenseName(component.license), end = RowEnd.OPENS) {
+                                openName = component.name
+                            }
                         }
                     }
                 }
@@ -162,22 +160,37 @@ private fun LicensesScreen(onClose: () -> Unit) {
             val paragraphs = remember(open) {
                 open.texts.flatMap { read("$it.txt").trim('\n').split(Regex("\n{2,}")) + "———" }.dropLast(1)
             }
-            Header(open.title) { openName = null }
-            SelectionContainer {
-                LazyColumn(contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 24.dp)) {
-                    item {
-                        Text(licenseName(open.license), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Link(open.url.removePrefix("https://"), open.url)
-                        if (open.note.isNotEmpty()) {
-                            Text(LICENSE_NOTES[open.note]?.let { stringResource(it) } ?: open.note, fontSize = 14.sp, color = Color(0xFF475569))
+            LazyColumn(contentPadding = LIST_EDGES, modifier = Modifier.navigationBarsPadding()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Header(open.title, stringResource(R.string.licenses_title)) { openName = null }
+                        SelectionContainer {
+                            Column(modifier = Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(licenseName(open.license), style = MaterialTheme.typography.titleMedium)
+                                if (open.note.isNotEmpty()) {
+                                    Text(
+                                        text = LICENSE_NOTES[open.note]?.let { stringResource(it) } ?: open.note,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = mutedColor
+                                    )
+                                }
+                            }
+                        }
+                        Group {
+                            GroupRow(open.url.removePrefix("https://"), end = RowEnd.LEAVES, highlighted = true) {
+                                openPage(context, open.url)
+                            }
                         }
                     }
-                    items(paragraphs) { paragraph ->
+                }
+                items(paragraphs) { paragraph ->
+                    SelectionContainer {
                         Text(
                             text = paragraph.trimIndent(),
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
-                            modifier = Modifier.padding(top = 10.dp)
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            modifier = Modifier.padding(start = 4.dp, top = 12.dp, end = 4.dp)
                         )
                     }
                 }
@@ -186,34 +199,11 @@ private fun LicensesScreen(onClose: () -> Unit) {
     }
 }
 
+/** A row that opens a page in the browser. */
 @Composable
-internal fun Header(title: String, onBack: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 12.dp, bottom = 8.dp)
-    ) {
-        Text(
-            text = title,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-    }
-}
-
-@Composable
-internal fun Link(text: String, url: String) {
+internal fun LinkRow(title: String, url: String, @DrawableRes icon: Int) {
     val context = LocalContext.current
-    Text(
-        text = text,
-        fontSize = 14.sp,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .clickable { openPage(context, url) }
-            .padding(vertical = 8.dp)
-    )
+    GroupRow(title, icon = icon, detail = url.removePrefix("https://"), end = RowEnd.LEAVES) { openPage(context, url) }
 }
 
 internal fun openPage(context: Context, url: String) {

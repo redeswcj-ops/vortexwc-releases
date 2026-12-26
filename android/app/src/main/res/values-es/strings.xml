@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_code">es</string>
-    <string name="tagline">Descarga vídeos, música e imágenes directo en tu teléfono (con tu propia conexión)</string>
+    <string name="tagline">Vídeos, música y fotos, directos a tu teléfono.</string>
     <string name="accounts_title">Mis cuentas</string>
     <string name="link">Enlace</string>
     <string name="paste">Pegar</string>
@@ -15,10 +15,8 @@
     <string name="update_later">Ahora no</string>
     <string name="update_hint">Cuando termine la descarga, ábrela y acepta la instalación. Tus cuentas y descargas se conservan.</string>
     <string name="update_engine">Actualizar motor</string>
-    <string name="about_app">Acerca de VortexWC · %1$s</string>
     <string name="language">Idioma</string>
     <string name="language_system">Predeterminado del sistema</string>
-    <string name="language_current">Idioma: %1$s</string>
     <string name="back">Volver</string>
     <string name="cancel">Cancelar</string>
     <string name="about_title">Acerca de</string>
@@ -36,9 +34,9 @@
     <string name="about_use">Uso responsable</string>
     <string name="about_use_1">VortexWC no descarga contenido protegido con DRM. Respeta los derechos de autor: descarga solo lo que sea tuyo o tengas permiso para guardar.</string>
     <string name="about_links">Enlaces</string>
-    <string name="about_web">Web: %1$s</string>
-    <string name="about_releases">Versiones publicadas: %1$s</string>
-    <string name="about_source">Código fuente: %1$s</string>
+    <string name="about_web">Web</string>
+    <string name="about_releases">Versiones publicadas</string>
+    <string name="about_source">Código fuente</string>
     <string name="licenses_title">Licencias</string>
     <string name="licenses_intro">VortexWC %1$s es software libre con licencia GPL-3.0: puedes usarlo, modificarlo y compartirlo según sus condiciones. Incluye además programas y bibliotecas de otros autores, cada uno con su licencia. Todo se distribuye sin garantía. Pulsa un nombre para leer su licencia.</string>
     <string name="license_public_domain">Dominio público</string>
@@ -98,7 +96,7 @@
         <item quantity="one">%1$d vídeo. Tócalo para ver sus opciones.</item>
         <item quantity="other">%1$d vídeos. Toca uno para ver sus opciones.</item>
     </plurals>
-    <string name="back_to_list">‹ Volver a la lista</string>
+    <string name="back_to_list">Volver a la lista</string>
     <string name="cover_of">Portada de %1$s</string>
     <string name="options_more">Más opciones</string>
     <string name="options_less">Menos opciones</string>

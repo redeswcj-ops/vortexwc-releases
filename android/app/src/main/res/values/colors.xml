@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The background of Design.kt, for what Android paints before the app does. -->
+    <color name="background">#F2F2F7</color>
+</resources>

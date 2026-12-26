@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="language_code">en</string>
-    <string name="tagline">Download videos, music and images straight to your phone (using your own connection)</string>
+    <string name="tagline">Videos, music and photos, straight to your phone.</string>
     <string name="accounts_title">My accounts</string>
     <string name="link">Link</string>
     <string name="paste">Paste</string>
@@ -15,10 +15,8 @@
     <string name="update_later">Not now</string>
     <string name="update_hint">When the download finishes, open it and accept the installation. Your accounts and downloads are kept.</string>
     <string name="update_engine">Update engine</string>
-    <string name="about_app">About VortexWC · %1$s</string>
     <string name="language">Language</string>
     <string name="language_system">System default</string>
-    <string name="language_current">Language: %1$s</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
     <string name="about_title">About</string>
@@ -36,9 +34,9 @@
     <string name="about_use">Responsible use</string>
     <string name="about_use_1">VortexWC does not download DRM-protected content. Respect copyright: only download what is yours or what you have permission to keep.</string>
     <string name="about_links">Links</string>
-    <string name="about_web">Website: %1$s</string>
-    <string name="about_releases">Published versions: %1$s</string>
-    <string name="about_source">Source code: %1$s</string>
+    <string name="about_web">Website</string>
+    <string name="about_releases">Published versions</string>
+    <string name="about_source">Source code</string>
     <string name="licenses_title">Licences</string>
     <string name="licenses_intro">VortexWC %1$s is free software under the GPL-3.0 licence: you can use it, change it and share it under its terms. It also includes programs and libraries by other authors, each with its own licence. Everything is distributed without warranty. Tap a name to read its licence.</string>
     <string name="license_public_domain">Public domain</string>
@@ -98,7 +96,7 @@
         <item quantity="one">%1$d video. Tap it to see its options.</item>
         <item quantity="other">%1$d videos. Tap one to see its options.</item>
     </plurals>
-    <string name="back_to_list">‹ Back to the list</string>
+    <string name="back_to_list">Back to the list</string>
     <string name="cover_of">Cover of %1$s</string>
     <string name="options_more">More options</string>
     <string name="options_less">Fewer options</string>

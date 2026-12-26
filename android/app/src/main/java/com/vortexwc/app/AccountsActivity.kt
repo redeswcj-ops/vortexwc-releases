@@ -22,15 +22,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,12 +39,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -203,75 +199,45 @@ class AccountsActivity : LocalizedActivity() {
 private fun AccountsScreen(viewModel: AccountsViewModel, onClose: () -> Unit) {
     var leaving by remember { mutableStateOf<Site?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.accounts_title),
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onClose) { Text(stringResource(R.string.back)) }
-        }
+    ScrollingScreen {
+        Header(stringResource(R.string.accounts_title), stringResource(R.string.back), onClose)
         Text(
             text = stringResource(R.string.accounts_intro),
-            fontSize = 14.sp,
-            color = Color(0xFF475569)
+            style = MaterialTheme.typography.bodyLarge,
+            color = mutedColor,
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
-        viewModel.message?.let { Text(it.text(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        viewModel.message?.let {
+            Text(it.text(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 4.dp))
+        }
 
-        SITES.forEach { site ->
-            val isConnected = site.id in viewModel.connected
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(14.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(site.name, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = if (isConnected) stringResource(R.string.accounts_connected) else stringResource(R.string.accounts_not_connected),
-                            fontSize = 13.sp,
-                            color = if (isConnected) Color(0xFF15803D) else Color(0xFF475569)
-                        )
-                    }
-                    if (isConnected) {
-                        OutlinedButton(onClick = { leaving = site }) { Text(stringResource(R.string.accounts_sign_out)) }
-                    } else {
-                        Button(onClick = { viewModel.connect(site) }) { Text(stringResource(R.string.accounts_connect)) }
-                    }
-                }
+        Group {
+            SITES.forEachIndexed { index, site ->
+                if (index > 0) RowDivider(ICON_ROW_INSET)
+                SiteRow(
+                    site = site,
+                    isConnected = site.id in viewModel.connected,
+                    onConnect = { viewModel.connect(site) },
+                    onLeave = { leaving = site }
+                )
             }
         }
 
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(stringResource(R.string.accounts_before), fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
-                listOf(
-                    R.string.accounts_warning_limits,
-                    R.string.accounts_warning_password,
-                    R.string.accounts_warning_session,
-                    R.string.accounts_warning_google,
-                ).forEach { Text(stringResource(it), fontSize = 13.sp, color = Color(0xFF78350F)) }
+        Group(stringResource(R.string.accounts_before)) {
+            listOf(
+                R.string.accounts_warning_limits,
+                R.string.accounts_warning_password,
+                R.string.accounts_warning_session,
+                R.string.accounts_warning_google,
+            ).forEachIndexed { index, text ->
+                if (index > 0) RowDivider()
+                // The first one is the only one with a risk for the account.
+                Text(
+                    text = stringResource(text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (index == 0) warningColor else mutedColor,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                )
             }
         }
     }
@@ -287,10 +253,40 @@ private fun AccountsScreen(viewModel: AccountsViewModel, onClose: () -> Unit) {
                 TextButton(onClick = {
                     leaving = null
                     viewModel.disconnect(site)
-                }) { Text(stringResource(R.string.accounts_sign_out)) }
+                }) { Text(stringResource(R.string.accounts_sign_out), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(R.string.cancel)) } }
         )
+    }
+}
+
+@Composable
+private fun SiteRow(site: Site, isConnected: Boolean, onConnect: () -> Unit, onLeave: () -> Unit) {
+    val button = @Composable {
+        if (isConnected) {
+            TextButton(onClick = onLeave) { Text(stringResource(R.string.accounts_sign_out), style = MaterialTheme.typography.bodyMedium) }
+        } else {
+            SoftButton(stringResource(R.string.accounts_connect), small = true, onClick = onConnect)
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Tile {
+            Text(site.name.take(1), style = MaterialTheme.typography.labelLarge, modifier = Modifier.clearAndSetSemantics {})
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(site.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(if (isConnected) R.string.accounts_connected else R.string.accounts_not_connected),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isConnected) successColor else mutedColor
+            )
+            if (largeText) button()
+        }
+        if (!largeText) button()
     }
 }
 
@@ -307,34 +303,47 @@ private fun LoginScreen(viewModel: AccountsViewModel, site: Site) {
         while (!viewModel.finishLoginIfReady(site)) delay(1_000)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .safeDrawingPadding()
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp)
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.accounts_enter, site.name), fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.accounts_enter, site.name), style = MaterialTheme.typography.titleMedium)
                 // The real address, so the user can check where the password goes.
-                Text(
-                    text = if (host.isEmpty()) stringResource(R.string.accounts_loading) else "https://$host",
-                    fontSize = 12.sp,
-                    color = Color(0xFF475569),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (host.isNotEmpty()) {
+                        Icon(
+                            painterResource(R.drawable.ic_lock),
+                            contentDescription = null,
+                            tint = mutedColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Text(
+                        text = if (host.isEmpty()) stringResource(R.string.accounts_loading) else "https://$host",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = mutedColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             TextButton(onClick = { viewModel.cancelLogin() }) { Text(stringResource(R.string.cancel)) }
         }
         // Android only lets a WebView use them on sites that belong to the app itself.
         Text(
             text = stringResource(R.string.accounts_passkeys),
-            fontSize = 12.sp,
-            color = Color(0xFF92400E),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFFFEF3C7))
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+            style = MaterialTheme.typography.bodySmall,
+            color = warningColor,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         AndroidView(
             factory = { context ->
                 loginWebView(
