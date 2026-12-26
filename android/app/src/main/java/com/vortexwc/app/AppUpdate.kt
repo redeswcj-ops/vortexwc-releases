@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InputStream
 
 internal const val APP_RELEASES_URL = "https://github.com/redeswcj-ops/vortexwc-releases/releases"
 
@@ -24,14 +25,16 @@ object AppUpdates {
     private const val CHECK_EVERY_MS = 24 * 60 * 60 * 1000L
     private const val REMIND_AFTER_MS = 7 * CHECK_EVERY_MS
     private const val MAX_NEWS_BYTES = 16_000
+    private const val MAX_FEED_BYTES = 500_000
 
-    /** The version to offer now, or null. Connects at most once a day; previews of the app do not count. */
+    /** The version to offer now, or null. Connects at most once a day; betas count too. */
     suspend fun find(context: Context): AppUpdate? = withContext(Dispatchers.IO) {
         val prefs = preferences(context)
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("checked", 0) !in 0 until CHECK_EVERY_MS) {
             try {
-                val version = GitHub.latestTag(APP_RELEASES_URL).removePrefix("v")
+                val version = newestApp(GitHub.feed(APP_RELEASES_URL).use { it.readText(MAX_FEED_BYTES) })
+                    ?: throw IOException("No versions in the list of releases")
                 val news = if (isNewerApp(version, BuildConfig.VERSION_NAME)) readNews(version) else null
                 prefs.edit {
                     putLong("checked", now)
@@ -57,18 +60,20 @@ object AppUpdates {
 
     /** The notice is worth showing without it. */
     private fun readNews(version: String): String? = try {
-        GitHub.open(APP_RELEASES_URL, "v$version", "news.json").use { input ->
-            val buffer = ByteArray(MAX_NEWS_BYTES)
-            var size = 0
-            while (size < buffer.size) {
-                val read = input.read(buffer, size, buffer.size - size)
-                if (read < 0) break
-                size += read
-            }
-            buffer.decodeToString(0, size)
-        }
+        GitHub.open(APP_RELEASES_URL, "v$version", "news.json").use { it.readText(MAX_NEWS_BYTES) }
     } catch (e: IOException) {
         null
+    }
+
+    private fun InputStream.readText(maxBytes: Int): String {
+        val buffer = ByteArray(maxBytes)
+        var size = 0
+        while (size < buffer.size) {
+            val read = read(buffer, size, buffer.size - size)
+            if (read < 0) break
+            size += read
+        }
+        return buffer.decodeToString(0, size)
     }
 
     private fun preferences(context: Context) = context.getSharedPreferences("app-update", Context.MODE_PRIVATE)
@@ -78,6 +83,13 @@ private val APP_VERSION = Regex("""\d{1,5}(\.\d{1,5}){2}""")
 
 internal fun isNewerApp(candidate: String, installed: String): Boolean =
     APP_VERSION.matches(candidate) && APP_VERSION.matches(installed) && isHigher(candidate, installed)
+
+private val RELEASE_LINK = Regex("""/releases/tag/v([^"<]+)"""")
+
+/** The highest version in the feed of releases, which is ordered by date. */
+internal fun newestApp(feed: String): String? =
+    RELEASE_LINK.findAll(feed).map { it.groupValues[1] }.filter(APP_VERSION::matches)
+        .reduceOrNull { newest, version -> if (isHigher(version, newest)) version else newest }
 
 /** Texts by language, from {"es": "…", "en": "…"}. */
 internal fun parseNews(json: String?): Map<String, String> = try {

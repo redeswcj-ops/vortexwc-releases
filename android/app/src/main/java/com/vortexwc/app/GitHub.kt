@@ -7,7 +7,7 @@ import java.net.URL
 
 /** Published releases of a repository, given the address of its releases page. */
 internal object GitHub {
-    /** The "latest" page redirects to the release tag; unlike the API, it has no low hourly limit. */
+    /** The "latest" page redirects to the tag of the last release that is not a preview; unlike the API, it has no low hourly limit. */
     fun latestTag(releases: String): String {
         val connection = connect("$releases/latest")
         connection.instanceFollowRedirects = false
@@ -20,6 +20,9 @@ internal object GitHub {
             connection.disconnect()
         }
     }
+
+    /** The most recent releases, previews included, as Atom. */
+    fun feed(releases: String): InputStream = connect("$releases.atom").inputStream
 
     /** One of the files of a release. */
     fun open(releases: String, tag: String, file: String): InputStream = connect("$releases/download/$tag/$file").inputStream

@@ -13,10 +13,20 @@ class AppUpdatesTest {
         assertTrue(isNewerApp("1.10.0", "1.9.3"))
         assertTrue(isNewerApp("2.0.0", "1.9.9"))
         assertFalse(isNewerApp("1.5.0", "1.5.0"))
-        assertFalse(isNewerApp("1.3.2", "1.4.1")) // a preview is installed and the latest release is older
+        assertFalse(isNewerApp("1.3.2", "1.4.1")) // the installed one is not published yet
         listOf("", "v1.6.0", "1.6", "2.0.0-beta", "../../2.0.0", "99999999999999999999.0.0").forEach {
             assertFalse(it, isNewerApp(it, "1.5.0"))
         }
+    }
+
+    @Test
+    fun theHighestPublishedVersionIsChosen() {
+        fun feed(vararg tags: String) = tags.joinToString("") {
+            """<entry><id>tag:github.com,2008:Repository/1/$it</id><link href="$APP_RELEASES_URL/tag/$it"/></entry>"""
+        }
+        assertEquals("1.10.0", newestApp(feed("v1.3.4", "v1.10.0", "v1.9.0", "v2.0.0-beta.1", "test")))
+        assertNull(newestApp(feed("v2.0.0-beta.1")))
+        assertNull(newestApp("<html>"))
     }
 
     @Test

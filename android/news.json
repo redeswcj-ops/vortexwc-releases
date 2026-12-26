@@ -1,8 +1,8 @@
 {
-  "es": "La app habla seis idiomas, estrena icono y avisa cuando hay una versión nueva.",
-  "en": "The app speaks six languages, has a new icon and tells you when there is a new version.",
-  "pt": "O app fala seis idiomas, tem um novo ícone e avisa quando há uma versão nova.",
-  "fr": "L’appli parle six langues, a une nouvelle icône et te prévient quand une nouvelle version est disponible.",
-  "de": "Die App spricht sechs Sprachen, hat ein neues Symbol und meldet, wenn es eine neue Version gibt.",
-  "it": "L’app parla sei lingue, ha una nuova icona e avvisa quando c’è una nuova versione."
+  "es": "La app avisa ahora de todas las versiones nuevas.",
+  "en": "The app now tells you about every new version.",
+  "pt": "O app agora avisa sobre todas as versões novas.",
+  "fr": "L’appli te prévient maintenant de toutes les nouvelles versions.",
+  "de": "Die App meldet jetzt jede neue Version.",
+  "it": "L’app ora avvisa di ogni nuova versione."
 }
