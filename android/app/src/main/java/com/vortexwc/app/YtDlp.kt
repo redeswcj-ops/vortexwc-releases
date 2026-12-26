@@ -8,8 +8,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -69,16 +67,17 @@ object YtDlp {
      */
     suspend fun update(context: Context): Boolean = withContext(Dispatchers.IO) {
         updating.withLock {
-            val latest = latestVersion()
+            val latest = GitHub.latestTag(RELEASES)
+            if (!isVersion(latest)) throw IOException("Unexpected yt-dlp version: $latest")
             val installed = installedVersion(context)
             if (installed != null && !isNewerVersion(latest, installed)) return@withLock false
 
-            val sums = open("$RELEASES/download/$latest/SHA2-256SUMS").use { it.readBytes().decodeToString() }
+            val sums = GitHub.open(RELEASES, latest, "SHA2-256SUMS").use { it.readBytes().decodeToString() }
             val expected = sha256For(sums, "yt-dlp") ?: throw IOException("No hash for yt-dlp $latest")
             val candidate = File(dir(context), "candidate-update")
             try {
                 val digest = MessageDigest.getInstance("SHA-256")
-                open("$RELEASES/download/$latest/yt-dlp").use { input ->
+                GitHub.open(RELEASES, latest, "yt-dlp").use { input ->
                     candidate.outputStream().use { output ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
@@ -108,27 +107,6 @@ object YtDlp {
         if (!candidate.renameTo(binary(context))) throw IOException("yt-dlp could not be installed")
         versionFile(context).writeText(version)
     }
-
-    /** The "latest" page redirects to the release tag; unlike the API, it has no low hourly limit. */
-    private fun latestVersion(): String {
-        val connection = connect("$RELEASES/latest")
-        connection.instanceFollowRedirects = false
-        try {
-            val target = connection.getHeaderField("Location").orEmpty()
-            val tag = target.substringAfter("/releases/tag/", "")
-            if (!isVersion(tag)) throw IOException("Unexpected answer looking for yt-dlp: ${connection.responseCode}")
-            return tag
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun open(url: String) = connect(url).inputStream
-
-    private fun connect(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15_000
-        readTimeout = 30_000
-    }
 }
 
 private val VERSION = Regex("""\d{4}\.\d{1,2}\.\d{1,2}(\.\d+)?""")
@@ -139,6 +117,11 @@ internal fun isVersion(text: String): Boolean = VERSION.matches(text)
 internal fun isNewerVersion(candidate: String, installed: String): Boolean {
     if (!isVersion(candidate)) return false
     if (!isVersion(installed)) return true
+    return isHigher(candidate, installed)
+}
+
+/** Compares the numbers of two versions, one by one: 1.10 is higher than 1.9. */
+internal fun isHigher(candidate: String, installed: String): Boolean {
     val a = candidate.split('.').map { it.toLong() }
     val b = installed.split('.').map { it.toLong() }
     for (i in 0 until maxOf(a.size, b.size)) {

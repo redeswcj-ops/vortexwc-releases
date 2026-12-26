@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private const val WEBSITE_URL = "https://vortex.wicer.app"
-private const val RELEASES_URL = "https://github.com/redeswcj-ops/vortexwc-releases/releases"
 
 /** Installed version, what the app does and where to find the rest. */
 class AboutActivity : LocalizedActivity() {
@@ -93,7 +92,7 @@ private fun AboutScreen(onClose: () -> Unit) {
             Section(stringResource(R.string.about_use), stringResource(R.string.about_use_1))
             Section(stringResource(R.string.about_links)) {
                 Link(stringResource(R.string.about_web, WEBSITE_URL.removePrefix("https://")), WEBSITE_URL)
-                Link(stringResource(R.string.about_releases, RELEASES_URL.removePrefix("https://")), RELEASES_URL)
+                Link(stringResource(R.string.about_releases, APP_RELEASES_URL.removePrefix("https://")), APP_RELEASES_URL)
                 Link(stringResource(R.string.about_source, SOURCE_CODE_URL.removePrefix("https://")), SOURCE_CODE_URL)
                 OutlinedButton(
                     onClick = { context.startActivity(Intent(context, LicensesActivity::class.java)) },

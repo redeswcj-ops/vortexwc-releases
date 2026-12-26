@@ -1,9 +1,11 @@
 package com.vortexwc.app
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -209,13 +211,15 @@ internal fun Link(text: String, url: String) {
         fontSize = 14.sp,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .clickable {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                } catch (e: ActivityNotFoundException) {
-                    // No browser: the address can still be read.
-                }
-            }
+            .clickable { openPage(context, url) }
             .padding(vertical = 8.dp)
     )
+}
+
+internal fun openPage(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: ActivityNotFoundException) {
+        Log.w("VortexWC", "No browser to open $url")
+    }
 }

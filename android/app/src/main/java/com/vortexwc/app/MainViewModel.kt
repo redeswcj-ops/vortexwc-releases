@@ -65,6 +65,10 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     var updatingEngine by mutableStateOf(false)
         private set
 
+    /** A newer version of the app to offer. */
+    var update by mutableStateOf<AppUpdate?>(null)
+        private set
+
     private val context: Context = app
     private var inspection: Job? = null
 
@@ -319,6 +323,15 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
                 updatingEngine = false
             }
         }
+    }
+
+    fun checkAppUpdate() {
+        viewModelScope.launch { update = AppUpdates.find(context) }
+    }
+
+    fun postponeAppUpdate() {
+        update?.let { AppUpdates.postpone(context, it) }
+        update = null
     }
 
     fun show(message: Msg, error: Boolean = false) {

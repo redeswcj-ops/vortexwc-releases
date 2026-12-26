@@ -45,6 +45,11 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.checkAppUpdate()
+    }
+
     private fun receive(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             // Some apps send styled text, which getStringExtra would drop.
@@ -126,6 +131,8 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                 color = Color(0xFF5B6B82)
             )
         }
+
+        viewModel.update?.let { UpdateCard(it, onLater = viewModel::postponeAppUpdate) }
 
         MainCard {
             OutlinedTextField(
@@ -226,6 +233,31 @@ fun VortexWCScreen(viewModel: MainViewModel) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.about_app, BuildConfig.VERSION_NAME))
+        }
+    }
+}
+
+/** Offers a newer version. The browser downloads it, and Android asks before installing. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdateCard(update: AppUpdate, onLater: () -> Unit) {
+    val context = LocalContext.current
+    MainCard {
+        Text(
+            text = stringResource(R.string.update_title, update.version),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2563EB)
+        )
+        update.news(stringResource(R.string.language_code))?.let { Text(it, fontSize = 14.sp) }
+        Text(stringResource(R.string.update_hint), fontSize = 13.sp, color = Color(0xFF5B6B82))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = { openPage(context, update.apkUrl) }, shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(R.string.update_download))
+            }
+            OutlinedButton(onClick = onLater, shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(R.string.update_later))
+            }
         }
     }
 }

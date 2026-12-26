@@ -10,6 +10,10 @@
     <string name="cancel_search">Annulla ricerca</string>
     <string name="tip_title">Consiglio rapido</string>
     <string name="tip_text">Puoi anche toccare «Condividi» in YouTube, TikTok o Instagram e scegliere VortexWC per vedere subito le opzioni.</string>
+    <string name="update_title">C’è una nuova versione: %1$s</string>
+    <string name="update_download">Aggiorna</string>
+    <string name="update_later">Non ora</string>
+    <string name="update_hint">Al termine del download, apri il file e accetta l’installazione. I tuoi account e i download restano.</string>
     <string name="update_engine">Aggiorna motore</string>
     <string name="about_app">Informazioni su VortexWC · %1$s</string>
     <string name="language">Lingua</string>
@@ -28,7 +32,7 @@
     <string name="about_privacy_1">I download usano la connessione del tuo telefono e arrivano direttamente da ogni sito, senza passare da un server di VortexWC.</string>
     <string name="about_privacy_2">Collegare gli account è facoltativo. Puoi farlo con %1$s.</string>
     <string name="about_privacy_3">La password la scrivi nella pagina ufficiale: VortexWC non la legge né la salva. La sessione viene salvata cifrata su questo telefono e puoi eliminarla in «I miei account».</string>
-    <string name="about_privacy_4">All’apertura, l’app consulta GitHub al massimo una volta al giorno per aggiornare yt-dlp.</string>
+    <string name="about_privacy_4">All’apertura, l’app consulta GitHub al massimo una volta al giorno per vedere se c’è un yt-dlp o una versione di VortexWC più recenti.</string>
     <string name="about_use">Uso responsabile</string>
     <string name="about_use_1">VortexWC non scarica contenuti protetti da DRM. Rispetta il diritto d’autore: scarica solo ciò che è tuo o che hai il permesso di salvare.</string>
     <string name="about_links">Link</string>
