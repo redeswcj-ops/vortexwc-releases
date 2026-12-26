@@ -30,16 +30,19 @@ data class Choice(
     val isClip: Boolean get() = start != null || end != null
 }
 
-/** yt-dlp could not do it. The message is ready to show. */
-class YtDlpFailure(message: String, val kind: Failure) : IOException(message)
+/** yt-dlp could not do it. */
+class YtDlpFailure(msg: Msg, val kind: Failure) : UserError(msg)
+
+/** Titles are also file names, so they stay in the language they were found in. */
+private fun namer(context: Context): (Msg) -> String = { it.text(Language.localized(context)) }
 
 /** Finds what a link holds: a video, a list of them, or the photos and videos of a post. */
 object Finder {
     private const val MAX_STEPS = 3
     private val FINAL = setOf(Failure.DRM, Failure.NETWORK, Failure.LIVE)
 
-    suspend fun find(context: Context, link: String, say: (String) -> Unit): Found {
-        if (isDrmSite(link)) throw IOException("Este contenido está protegido por DRM y no se puede descargar.")
+    suspend fun find(context: Context, link: String, say: (Msg) -> Unit): Found {
+        if (isDrmSite(link)) throw UserError(Msg(R.string.error_drm))
         if (Reddit.supports(link)) return reddit(context, link, say)
         // vimeo.com asks visitors for a login even when the video is public.
         val target = vimeoPlayer(link) ?: link
@@ -47,8 +50,8 @@ object Finder {
     }
 
     /** The public card first; the account only when that is not enough. */
-    private suspend fun reddit(context: Context, link: String, say: (String) -> Unit): Found {
-        say("Buscando…")
+    private suspend fun reddit(context: Context, link: String, say: (Msg) -> Unit): Found {
+        say(Msg(R.string.status_searching))
         val post = try {
             Reddit.read(link)
         } catch (e: RedditException) {
@@ -56,18 +59,25 @@ object Finder {
             if (!hasSession) throw e
             return videoFirst(context, link, say)
         }
-        if (post.stream != null) return redditVideo(context, post, post.stream, say)
-        if (post.items.isEmpty()) throw IOException("Esta publicación de Reddit no contiene vídeos ni imágenes.")
+        if (post.stream != null) return redditVideo(context, link, post, post.stream, say)
+        if (post.items.isEmpty()) throw UserError(Msg(R.string.reddit_empty))
         return Gallery(
-            title = post.title,
+            title = titleOf(context, link, post),
             items = post.items,
             truncated = false,
             usedAccount = false,
-            notice = if (post.linked) "Esta publicación enlaza a otra web: solo podemos ofrecer su imagen de vista previa." else null,
+            notice = if (post.linked) Msg(R.string.reddit_linked) else null,
         )
     }
 
-    private suspend fun redditVideo(context: Context, post: RedditPost, stream: RedditStream, say: (String) -> Unit): Found {
+    private fun titleOf(context: Context, link: String, post: RedditPost): String {
+        if (post.title != null) return post.title
+        val id = Reddit.videoId(link)
+        val title = if (id == null) Msg(R.string.title_reddit_post) else Msg(R.string.title_reddit_video, id)
+        return title.text(Language.localized(context))
+    }
+
+    private suspend fun redditVideo(context: Context, link: String, post: RedditPost, stream: RedditStream, say: (Msg) -> Unit): Found {
         var failure: IOException? = null
         val found = stream.addresses.mapNotNull { address ->
             try {
@@ -78,18 +88,18 @@ object Finder {
             }
         }
         val best = found.maxByOrNull { it.qualities.firstOrNull()?.res ?: 0 }
-            ?: throw failure ?: IOException("Reddit no ha entregado este vídeo.")
+            ?: throw failure ?: UserError(Msg(R.string.reddit_no_video))
         // Those lists of qualities know nothing about the post.
-        val json = JSONObject(best.info).put("title", post.title).put("extractor_key", "Reddit")
+        val json = JSONObject(best.info).put("title", titleOf(context, link, post)).put("extractor_key", "Reddit")
         json.remove("thumbnails")
         post.community?.let { json.put("uploader", it) }
         stream.poster?.let { json.put("thumbnail", it) }
         stream.duration?.let { json.put("duration", it) }
-        return readVideo(json, usedAccount = false)
+        return readVideo(json, usedAccount = false, namer(context))
     }
 
-    private suspend fun photosFirst(context: Context, link: String, say: (String) -> Unit): Found {
-        say("Buscando fotos y vídeos… Un perfil completo puede tardar unos minutos.")
+    private suspend fun photosFirst(context: Context, link: String, say: (Msg) -> Unit): Found {
+        say(Msg(R.string.status_searching_post))
         var failure: IOException? = null
         val gallery = try {
             GalleryService.inspect(context, link)
@@ -108,13 +118,13 @@ object Finder {
         }
     }
 
-    private suspend fun videoFirst(context: Context, link: String, say: (String) -> Unit): Found {
-        say("Buscando…")
+    private suspend fun videoFirst(context: Context, link: String, say: (Msg) -> Unit): Found {
+        say(Msg(R.string.status_searching))
         return try {
             video(context, link, say)
         } catch (e: YtDlpFailure) {
             if (e.kind in FINAL || holdsOnlyVideos(link)) throw e
-            say("Buscando fotos…")
+            say(Msg(R.string.status_searching_photos))
             try {
                 GalleryService.inspect(context, link)
             } catch (ignored: IOException) {
@@ -123,18 +133,18 @@ object Finder {
         }
     }
 
-    suspend fun open(context: Context, entry: Entry, usedAccount: Boolean, say: (String) -> Unit): Found =
-        if (entry.info != null) readVideo(entry.info, usedAccount) else find(context, entry.url!!, say)
+    suspend fun open(context: Context, entry: Entry, usedAccount: Boolean, say: (Msg) -> Unit): Found =
+        if (entry.info != null) readVideo(entry.info, usedAccount, namer(context)) else find(context, entry.url!!, say)
 
-    private suspend fun video(context: Context, link: String, say: (String) -> Unit): Found {
+    private suspend fun video(context: Context, link: String, say: (Msg) -> Unit): Found {
         var target = link
         repeat(MAX_STEPS) {
             val found = Downloader.inspect(context, target, say)
             val only = (found as? VideoList)?.entries?.singleOrNull() ?: return found
-            if (only.info != null) return readVideo(only.info, found.usedAccount)
+            if (only.info != null) return readVideo(only.info, found.usedAccount, namer(context))
             target = only.url!!
         }
-        throw YtDlpFailure("No encontramos ningún vídeo en este enlace.", Failure.NO_VIDEO)
+        throw YtDlpFailure(Msg(R.string.error_no_video_found), Failure.NO_VIDEO)
     }
 }
 
@@ -143,7 +153,7 @@ object Downloader {
     private const val INFO_FILE = "info.json"
     private val NOT_MEDIA = setOf("json", "part", "ytdl", "temp") + SIDE_EXTS
 
-    suspend fun inspect(context: Context, link: String, say: (String) -> Unit): Found {
+    suspend fun inspect(context: Context, link: String, say: (Msg) -> Unit): Found {
         Engine.ensureReady(context)
         val site = siteFor(link)
         try {
@@ -153,7 +163,7 @@ object Downloader {
             val kind = failureKind(output)
             val session = if (site != null && kind == Failure.OTHER) loadSession(context, site) else null
             if (site == null || session == null) throw failure(output, site, usedAccount = false)
-            say("Reintentando con tu cuenta de ${site.name}…")
+            say(Msg(R.string.status_retry_account, site.name))
             try {
                 return read(context, link, site, session)
             } catch (e: YoutubeDLException) {
@@ -174,34 +184,34 @@ object Downloader {
             JSONObject(output.substring(output.indexOf('{').coerceAtLeast(0)))
         } catch (e: JSONException) {
             // Its message quotes the text, which may hold cookies.
-            throw YtDlpFailure("La web dio una respuesta que no entendemos.", Failure.OTHER)
+            throw YtDlpFailure(Msg(R.string.error_answer), Failure.OTHER)
         }
         if (json.optBoolean("is_live")) {
-            throw YtDlpFailure("Es una emisión en directo. Podrás descargarla cuando termine.", Failure.LIVE)
+            throw YtDlpFailure(Msg(R.string.error_live), Failure.LIVE)
         }
-        val found = withContext(Dispatchers.Default) { readInfo(json, session != null) }
+        val found = withContext(Dispatchers.Default) { readInfo(json, session != null, namer(context)) }
         val isEmpty = when (found) {
             is VideoList -> found.entries.isEmpty()
             is Video -> !found.hasVideo && !found.hasAudio
             else -> false
         }
-        if (isEmpty) throw YtDlpFailure("No encontramos vídeos ni fotos en este enlace.", Failure.NO_VIDEO)
+        if (isEmpty) throw YtDlpFailure(Msg(R.string.error_nothing_found), Failure.NO_VIDEO)
         return found
     }
 
-    /** Downloads [video] and adds it to the phone. Returns the message for the user. */
+    /** Downloads [video] and adds it to the phone. Returns what to tell the user, one text per line. */
     suspend fun download(
         context: Context,
         link: String,
         video: Video,
         choice: Choice,
-        onProgress: (Float?, String) -> Unit,
-    ): String {
+        onProgress: (Float?, Msg) -> Unit,
+    ): List<Msg> {
         Engine.ensureReady(context)
         val site = siteFor(link)
         val session = if (video.usedAccount && site != null) {
             loadSession(context, site)
-                ?: throw IOException("Ya no hay una sesión de ${site.name}. Conéctala en «Mis cuentas» y busca otra vez.")
+                ?: throw UserError(Msg(R.string.error_session_gone, site.name))
         } else {
             null
         }
@@ -209,7 +219,7 @@ object Downloader {
         val folder = File(downloads(context), UUID.randomUUID().toString())
         try {
             withContext(Dispatchers.IO) {
-                if (!folder.mkdirs()) throw IOException("No queda espacio libre en el teléfono.")
+                if (!folder.mkdirs()) throw UserError(Msg(R.string.error_space))
                 File(folder, INFO_FILE).writeText(video.info)
             }
             val request = YoutubeDLRequest(emptyList<String>()).addCommands(
@@ -226,25 +236,25 @@ object Downloader {
             } catch (e: YoutubeDLException) {
                 throw failure(e.message.orEmpty(), site, video.usedAccount)
             }
-            onProgress(null, "Guardando en el teléfono…")
+            onProgress(null, Msg(R.string.status_saving_phone))
             val file = withContext(Dispatchers.IO) {
                 folder.listFiles().orEmpty().filter { it.isFile && it.extension !in NOT_MEDIA }.maxByOrNull { it.length() }
-            } ?: throw IOException("La descarga terminó sin ningún archivo. Inténtalo de nuevo.")
+            } ?: throw UserError(Msg(R.string.error_no_file))
             val name = "${GalleryService.baseName(video.title)}.${file.extension}"
             val place = PhoneStorage.save(context, file, name)
             return listOfNotNull(
-                "¡Listo! Guardado en $place: $name",
+                Msg(R.string.done_saved, place, name),
                 if (file.extension != choice.format) {
-                    "Va en ${file.extension.uppercase()} porque esta web no lo ofrece de forma compatible con ${choice.format.uppercase()}."
+                    Msg(R.string.done_other_format, file.extension.uppercase(), choice.format.uppercase())
                 } else {
                     null
                 },
                 if (choice.subtitle != null && response.err.contains("Unable to download video subtitles")) {
-                    "La web no entregó los subtítulos."
+                    Msg(R.string.done_no_subtitles)
                 } else {
                     null
                 },
-            ).joinToString("\n")
+            )
         } finally {
             folder.deleteRecursively()
         }
@@ -327,7 +337,7 @@ internal fun downloadOptions(choice: Choice, fitsMp4: Boolean): List<String> = b
 }
 
 /** @param fraction null while there is no way to know how much is left */
-class Progress(val fraction: Float?, val message: String)
+class Progress(val fraction: Float?, val message: Msg)
 
 /** Turns the lines of yt-dlp into a single progress: video first, then audio, then conversion. */
 internal class ProgressReader(private val isClip: Boolean) {
@@ -342,9 +352,9 @@ internal class ProgressReader(private val isClip: Boolean) {
         if (line.startsWith("[download] Destination:")) {
             if (line.trim().substringAfterLast('.') in SIDE_EXTS) return null
             current++
-            return if (isClip) Progress(null, "Recortando el fragmento…") else null
+            return if (isClip) Progress(null, Msg(R.string.status_cutting)) else null
         }
-        if (PROCESSING.any { line.startsWith(it) }) return Progress(if (isClip) null else DONE, "Procesando…")
+        if (PROCESSING.any { line.startsWith(it) }) return Progress(if (isClip) null else DONE, Msg(R.string.status_processing))
         val percent = PERCENT.find(line)?.groupValues?.get(1)?.toFloatOrNull() ?: return null
         if (current == 0 || isClip) return null // subtitles, for instance
         val part = (percent / 100f).coerceIn(0f, 1f)
@@ -354,8 +364,9 @@ internal class ProgressReader(private val isClip: Boolean) {
             else -> VIDEO_SHARE + part * (DONE - VIDEO_SHARE)
         }
         val left = ETA.find(line)?.groupValues?.get(1)
-        val percentText = "Descargando: ${(fraction * 100).toInt()} %"
-        return Progress(fraction, if (left == null) percentText else "$percentText (faltan $left)")
+        val done = (fraction * 100).toInt()
+        val message = if (left == null) Msg(R.string.status_downloading, done) else Msg(R.string.status_downloading_left, done, left)
+        return Progress(fraction, message)
     }
 
     private companion object {

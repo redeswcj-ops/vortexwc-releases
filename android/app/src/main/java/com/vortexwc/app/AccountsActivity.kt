@@ -12,7 +12,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -44,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,7 +92,7 @@ class AccountsViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var signingIn by mutableStateOf<Site?>(null)
         private set
-    var message by mutableStateOf<String?>(null)
+    var message by mutableStateOf<Msg?>(null)
         private set
     private var preparing = false
 
@@ -113,11 +113,11 @@ class AccountsViewModel(app: Application) : AndroidViewModel(app) {
             }
         } catch (e: Exception) {
             preparing = false
-            message = "Este teléfono no tiene disponible el navegador interno (Android System WebView)."
+            message = Msg(R.string.accounts_no_webview)
         }
     }
 
-    fun cancelLogin(reason: String? = null) {
+    fun cancelLogin(reason: Msg? = null) {
         signingIn = null
         message = reason
         WebSession.clear(context)
@@ -138,11 +138,11 @@ class AccountsViewModel(app: Application) : AndroidViewModel(app) {
     private fun store(site: Site, cookies: Map<String, String>) = viewModelScope.launch {
         val result = try {
             withContext(Dispatchers.IO) { AccountStore.save(context, site, cookies) }
-            "${site.name}: cuenta conectada."
+            Msg(R.string.accounts_saved, site.name)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            "No se pudo guardar la sesión de forma segura en este teléfono."
+            Msg(R.string.accounts_not_saved)
         }
         if (signingIn === site) {
             cancelLogin(result)
@@ -157,7 +157,7 @@ class AccountsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { AccountStore.delete(context, site) }
             refresh()
-            message = "${site.name}: sesión borrada de este teléfono."
+            message = Msg(R.string.accounts_deleted, site.name)
             try {
                 WebSession.clear(context)
             } catch (e: Exception) {
@@ -171,7 +171,7 @@ class AccountsViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-class AccountsActivity : ComponentActivity() {
+class AccountsActivity : LocalizedActivity() {
     private val viewModel: AccountsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -213,20 +213,20 @@ private fun AccountsScreen(viewModel: AccountsViewModel, onClose: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Mis cuentas",
+                text = stringResource(R.string.accounts_title),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onClose) { Text("Volver") }
+            TextButton(onClick = onClose) { Text(stringResource(R.string.back)) }
         }
         Text(
-            text = "Conecta una cuenta para guardar lo que ya puedes ver con ella, como los perfiles privados que sigues.",
+            text = stringResource(R.string.accounts_intro),
             fontSize = 14.sp,
             color = Color(0xFF475569)
         )
-        viewModel.message?.let { Text(it, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        viewModel.message?.let { Text(it.text(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 
         SITES.forEach { site ->
             val isConnected = site.id in viewModel.connected
@@ -242,15 +242,15 @@ private fun AccountsScreen(viewModel: AccountsViewModel, onClose: () -> Unit) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(site.name, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = if (isConnected) "Conectada" else "Sin conectar",
+                            text = if (isConnected) stringResource(R.string.accounts_connected) else stringResource(R.string.accounts_not_connected),
                             fontSize = 13.sp,
                             color = if (isConnected) Color(0xFF15803D) else Color(0xFF475569)
                         )
                     }
                     if (isConnected) {
-                        OutlinedButton(onClick = { leaving = site }) { Text("Cerrar sesión") }
+                        OutlinedButton(onClick = { leaving = site }) { Text(stringResource(R.string.accounts_sign_out)) }
                     } else {
-                        Button(onClick = { viewModel.connect(site) }) { Text("Conectar") }
+                        Button(onClick = { viewModel.connect(site) }) { Text(stringResource(R.string.accounts_connect)) }
                     }
                 }
             }
@@ -265,14 +265,13 @@ private fun AccountsScreen(viewModel: AccountsViewModel, onClose: () -> Unit) {
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("Antes de conectar", fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
+                Text(stringResource(R.string.accounts_before), fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
                 listOf(
-                    "Descargar mucho en poco tiempo puede hacer que la red limite o bloquee tu cuenta. " +
-                        "Ponemos pausas y un máximo de 100 archivos por búsqueda, pero el riesgo no desaparece.",
-                    "La contraseña la escribes en la página oficial. VortexWC no la lee ni la guarda.",
-                    "La sesión se guarda cifrada solo en este teléfono y solo se envía a su propia red.",
-                    "Algunas redes no permiten «Iniciar con Google» dentro de otras apps. Usa tu usuario y contraseña.",
-                ).forEach { Text(it, fontSize = 13.sp, color = Color(0xFF78350F)) }
+                    R.string.accounts_warning_limits,
+                    R.string.accounts_warning_password,
+                    R.string.accounts_warning_session,
+                    R.string.accounts_warning_google,
+                ).forEach { Text(stringResource(it), fontSize = 13.sp, color = Color(0xFF78350F)) }
             }
         }
     }
@@ -280,20 +279,17 @@ private fun AccountsScreen(viewModel: AccountsViewModel, onClose: () -> Unit) {
     leaving?.let { site ->
         AlertDialog(
             onDismissRequest = { leaving = null },
-            title = { Text("¿Cerrar sesión de ${site.name}?") },
+            title = { Text(stringResource(R.string.accounts_leave_title, site.name)) },
             text = {
-                Text(
-                    "Borraremos la sesión de este teléfono. Para anularla también en ${site.name}, " +
-                        "ciérrala desde los ajustes de seguridad de tu cuenta."
-                )
+                Text(stringResource(R.string.accounts_leave_text, site.name))
             },
             confirmButton = {
                 TextButton(onClick = {
                     leaving = null
                     viewModel.disconnect(site)
-                }) { Text("Cerrar sesión") }
+                }) { Text(stringResource(R.string.accounts_sign_out)) }
             },
-            dismissButton = { TextButton(onClick = { leaving = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }
@@ -317,21 +313,21 @@ private fun LoginScreen(viewModel: AccountsViewModel, site: Site) {
             modifier = Modifier.padding(start = 16.dp, end = 4.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Entrar en ${site.name}", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.accounts_enter, site.name), fontWeight = FontWeight.Bold)
                 // The real address, so the user can check where the password goes.
                 Text(
-                    text = if (host.isEmpty()) "Cargando…" else "https://$host",
+                    text = if (host.isEmpty()) stringResource(R.string.accounts_loading) else "https://$host",
                     fontSize = 12.sp,
                     color = Color(0xFF475569),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            TextButton(onClick = { viewModel.cancelLogin() }) { Text("Cancelar") }
+            TextButton(onClick = { viewModel.cancelLogin() }) { Text(stringResource(R.string.cancel)) }
         }
         // Android only lets a WebView use them on sites that belong to the app itself.
         Text(
-            text = "Las llaves de seguridad y passkeys no funcionan aquí; elige otro método.",
+            text = stringResource(R.string.accounts_passkeys),
             fontSize = 12.sp,
             color = Color(0xFF92400E),
             modifier = Modifier
@@ -344,7 +340,7 @@ private fun LoginScreen(viewModel: AccountsViewModel, site: Site) {
                 loginWebView(
                     context = context,
                     onHost = { host = it },
-                    onCrash = { viewModel.cancelLogin("La página de acceso se cerró. Inténtalo de nuevo.") },
+                    onCrash = { viewModel.cancelLogin(Msg(R.string.accounts_page_closed)) },
                 ).also {
                     webView = it
                     it.loadUrl(site.loginUrl)

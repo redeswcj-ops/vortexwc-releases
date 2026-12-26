@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -32,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +39,31 @@ import org.json.JSONArray
 
 /** Where the source code of the app is offered. */
 const val SOURCE_CODE_URL = "https://github.com/redeswcj-ops/vortexwc-releases/tree/main/android"
+
+/** Codes of index.json and the text of each one. */
+internal val LICENSE_GROUPS = mapOf(
+    "app" to R.string.licenses_group_app,
+    "android" to R.string.licenses_group_android,
+    "download" to R.string.licenses_group_download,
+    "python" to R.string.licenses_group_python,
+    "ffmpeg_video" to R.string.licenses_group_ffmpeg_video,
+    "ffmpeg_audio" to R.string.licenses_group_ffmpeg_audio,
+    "ffmpeg_text" to R.string.licenses_group_ffmpeg_text,
+    "ffmpeg_system" to R.string.licenses_group_ffmpeg_system,
+)
+
+/** The other notes are quotes of each licence. */
+internal val LICENSE_NOTES = mapOf(
+    "@youtubedl" to R.string.license_note_youtubedl,
+    "@ffmpeg" to R.string.license_note_ffmpeg,
+    "@ytdlp" to R.string.license_note_ytdlp,
+    "@ytdlp_ejs" to R.string.license_note_ytdlp_ejs,
+    "@sqlite" to R.string.license_note_sqlite,
+)
+
+/** Licences go by their international name, except this one. */
+@Composable
+private fun licenseName(name: String) = name.replace("@public_domain", stringResource(R.string.license_public_domain))
 
 /** A third-party component inside the APK. [texts] are files of assets/licenses, without ".txt". */
 data class LicensedComponent(
@@ -71,7 +96,7 @@ fun parseLicenses(index: String): List<LicensedComponent> {
 }
 
 /** Licences of what the app contains. Everything is inside the APK, so it works offline. */
-class LicensesActivity : ComponentActivity() {
+class LicensesActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -96,23 +121,20 @@ private fun LicensesScreen(onClose: () -> Unit) {
             .background(MaterialTheme.colorScheme.background)
     ) {
         if (open == null) {
-            Header("Licencias", onClose)
+            Header(stringResource(R.string.licenses_title), onClose)
             LazyColumn(state = listState, contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 24.dp)) {
                 item {
                     Text(
-                        text = "VortexWC ${BuildConfig.VERSION_NAME} es software libre con licencia GPL-3.0: puedes usarlo, " +
-                            "modificarlo y compartirlo según sus condiciones. Incluye además programas y bibliotecas " +
-                            "de otros autores, cada uno con su licencia. Todo se distribuye sin garantía. " +
-                            "Pulsa un nombre para leer su licencia.",
+                        text = stringResource(R.string.licenses_intro, BuildConfig.VERSION_NAME),
                         fontSize = 14.sp,
                         color = Color(0xFF475569)
                     )
-                    Link("Código fuente: ${SOURCE_CODE_URL.removePrefix("https://")}", SOURCE_CODE_URL)
+                    Link(stringResource(R.string.about_source, SOURCE_CODE_URL.removePrefix("https://")), SOURCE_CODE_URL)
                 }
                 components.groupBy { it.group }.forEach { (group, members) ->
                     item {
                         Text(
-                            text = group,
+                            text = stringResource(LICENSE_GROUPS.getValue(group)),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -127,7 +149,7 @@ private fun LicensesScreen(onClose: () -> Unit) {
                                 .padding(vertical = 10.dp)
                         ) {
                             Text(component.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(component.license, fontSize = 13.sp, color = Color(0xFF475569))
+                            Text(licenseName(component.license), fontSize = 13.sp, color = Color(0xFF475569))
                         }
                     }
                 }
@@ -142,10 +164,10 @@ private fun LicensesScreen(onClose: () -> Unit) {
             SelectionContainer {
                 LazyColumn(contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 24.dp)) {
                     item {
-                        Text(open.license, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(licenseName(open.license), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Link(open.url.removePrefix("https://"), open.url)
                         if (open.note.isNotEmpty()) {
-                            Text(open.note, fontSize = 14.sp, color = Color(0xFF475569))
+                            Text(LICENSE_NOTES[open.note]?.let { stringResource(it) } ?: open.note, fontSize = 14.sp, color = Color(0xFF475569))
                         }
                     }
                     items(paragraphs) { paragraph ->
@@ -175,7 +197,7 @@ internal fun Header(title: String, onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = onBack) { Text("Volver") }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
     }
 }
 

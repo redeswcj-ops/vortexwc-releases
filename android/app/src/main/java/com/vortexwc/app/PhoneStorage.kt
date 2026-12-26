@@ -57,10 +57,10 @@ object PhoneStorage {
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = resolver.insert(collection, values)
-                ?: throw IOException("Android no permitió guardar en la galería.")
+                ?: throw UserError(Msg(R.string.error_gallery_denied))
             try {
                 val output = resolver.openOutputStream(uri)
-                    ?: throw IOException("Android no permitió guardar en la galería.")
+                    ?: throw UserError(Msg(R.string.error_gallery_denied))
                 output.use { copy(input, it) }
                 val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                 resolver.update(uri, done, null, null)
@@ -72,7 +72,7 @@ object PhoneStorage {
             @Suppress("DEPRECATION")
             val folder = File(Environment.getExternalStoragePublicDirectory(directory), FOLDER)
             if (!folder.isDirectory && !folder.mkdirs()) {
-                throw IOException("No se pudo crear la carpeta $FOLDER.")
+                throw UserError(Msg(R.string.error_folder, FOLDER))
             }
             val file = generateSequence(0) { it + 1 }
                 .map { n -> if (n == 0) name else "${name.substringBeforeLast('.')} ($n).${name.substringAfterLast('.')}" }
@@ -99,6 +99,6 @@ object PhoneStorage {
             output.write(buffer, 0, read)
             total += read
         }
-        if (total == 0L) throw IOException("El archivo llegó vacío.")
+        if (total == 0L) throw UserError(Msg(R.string.error_empty_file))
     }
 }

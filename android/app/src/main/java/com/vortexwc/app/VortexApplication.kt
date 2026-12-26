@@ -12,6 +12,7 @@ class VortexApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Language.migrate(this)
         try {
             WebSession.clearInterrupted(this)
         } catch (e: Exception) {

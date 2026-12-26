@@ -14,7 +14,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.IOException
 import kotlin.random.Random
 
 /** What to keep from a video. */
@@ -32,7 +31,9 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     /** Null while there is no way to know how much is left. */
     var progress by mutableStateOf<Float?>(null)
         private set
-    var status by mutableStateOf("Pega un enlace de YouTube, TikTok, Instagram, X o cualquier web.")
+
+    /** One text per line. */
+    var status by mutableStateOf(listOf(Msg(R.string.status_start)))
         private set
     var isError by mutableStateOf(false)
         private set
@@ -59,7 +60,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     var addCover by mutableStateOf(false)
 
     /** Installed yt-dlp, or the result of the last update the user asked for. */
-    var engineStatus by mutableStateOf("Motor yt-dlp ${YtDlp.currentVersion(app)}")
+    var engineStatus by mutableStateOf(Msg(R.string.engine_version, YtDlp.currentVersion(app)))
         private set
     var updatingEngine by mutableStateOf(false)
         private set
@@ -87,7 +88,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     fun receiveText(text: String?) {
         val link = firstUrl(text)
         if (link == null) {
-            if (task == null) show("Ese texto no contiene ningún enlace.", error = true)
+            if (task == null) show(Msg(R.string.status_no_link), error = true)
             return
         }
         changeUrl(link)
@@ -98,7 +99,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
         if (!canSearch) return
         val link = firstUrl(url)
         if (link == null) {
-            show("Por favor pega un enlace válido que empiece por https://", error = true)
+            show(Msg(R.string.status_bad_link), error = true)
             return
         }
         changeUrl(link)
@@ -113,7 +114,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
         val from = list ?: return
         if (task != null) return
         launchSearch {
-            say("Buscando…")
+            say(Msg(R.string.status_searching))
             val found = Finder.open(context, entry, from.usedAccount, this::say)
             source = entry.url ?: source
             display(found)
@@ -124,14 +125,14 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
         if (task != null) return
         preview = null
         gallery = null
-        show("Elige un vídeo de la lista.")
+        show(Msg(R.string.status_choose_video))
     }
 
     /** For posts whose video is not all they have. The video stays on screen until there are photos. */
     fun searchPhotos() {
         if (task != null) return
         launchSearch {
-            say("Buscando fotos…")
+            say(Msg(R.string.status_searching_photos))
             display(GalleryService.inspect(context, source))
         }
     }
@@ -149,11 +150,11 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
                 progress = null
                 block()
             } catch (e: CancellationException) {
-                show("Búsqueda cancelada.")
+                show(Msg(R.string.status_cancelled))
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Search failed: ${e.javaClass.simpleName}")
-                show(e.message ?: "No se pudo leer el enlace.", error = true)
+                show(e.explanation(R.string.error_link), error = true)
             } finally {
                 task = null
             }
@@ -166,19 +167,19 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
                 resetOptions(found)
                 preview = found
                 gallery = null
-                show("Elige lo que quieres guardar.")
+                show(Msg(R.string.status_choose))
             }
             is Gallery -> {
                 preview = null
                 gallery = found
                 selected = found.items.indices.toSet()
-                show("Elige lo que quieres guardar.")
+                show(Msg(R.string.status_choose))
             }
             is VideoList -> {
                 preview = null
                 gallery = null
                 list = found
-                show("Elige un vídeo de la lista.")
+                show(Msg(R.string.status_choose_video))
             }
         }
     }
@@ -220,47 +221,45 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
                 metadata = addMetadata,
                 cover = addCover,
             )
-        } catch (e: IllegalArgumentException) {
-            show(e.message.orEmpty(), error = true)
+        } catch (e: UserError) {
+            show(e.msg, error = true)
             return
         }
         val link = source
-        work(Task.DOWNLOADING, "Empezando la descarga…") {
-            show(
-                Downloader.download(context, link, video, choice) { fraction, message ->
-                    progress = fraction
-                    status = message
-                },
-            )
+        work(Task.DOWNLOADING, Msg(R.string.status_starting)) {
+            status = Downloader.download(context, link, video, choice) { fraction, message ->
+                progress = fraction
+                status = listOf(message)
+            }
         }
     }
 
-    private fun saveCover(video: Video) = work(Task.SAVING, "Guardando la portada…") {
+    private fun saveCover(video: Video) = work(Task.SAVING, Msg(R.string.status_saving_cover)) {
         val item = GalleryItem(
             isVideo = false,
-            url = video.covers.firstOrNull() ?: throw IOException("Este vídeo no tiene portada."),
+            url = video.covers.firstOrNull() ?: throw UserError(Msg(R.string.error_no_cover)),
             ext = "jpg",
             preview = null,
             headers = video.headers,
             fallbacks = video.covers.drop(1),
         )
         GalleryService.save(context, item, GalleryService.baseName(video.title))
-        show("¡Listo! Portada guardada en tu galería, carpeta ${PhoneStorage.FOLDER}.")
+        show(Msg(R.string.done_cover, PhoneStorage.FOLDER))
     }
 
     fun saveSelected() {
         val from = gallery ?: return
         val chosen = selected.sorted()
         if (task != null || chosen.isEmpty()) return
-        work(Task.SAVING, "Guardando…") {
+        work(Task.SAVING, Msg(R.string.saving)) {
             progress = 0f
             val name = GalleryService.baseName(from.title)
             val failed = mutableSetOf<Int>()
-            var lastError: String? = null
+            var lastError: Msg? = null
             chosen.forEachIndexed { done, index ->
                 // Go easy on the network when the user's own account is involved.
                 if (from.usedAccount && done > 0) delay(Random.nextLong(500, 1_500))
-                show("Guardando ${done + 1} de ${chosen.size}…")
+                show(Msg(R.string.status_saving_item, done + 1, chosen.size))
                 try {
                     val suffix = if (from.items.size > 1) " %02d".format(index + 1) else ""
                     GalleryService.save(context, from.items[index], name + suffix)
@@ -268,22 +267,22 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
                     throw e
                 } catch (e: Exception) {
                     failed += index
-                    lastError = e.message
+                    lastError = e.explanation(R.string.error_file)
                 }
                 progress = (done + 1f) / chosen.size
             }
             val savedCount = chosen.size - failed.size
             if (failed.isEmpty()) {
-                show("¡Listo! $savedCount en tu galería, carpeta ${PhoneStorage.FOLDER}.")
+                show(Msg(R.plurals.done_gallery, listOf(savedCount, PhoneStorage.FOLDER), quantity = savedCount))
             } else {
-                show("Guardados $savedCount de ${chosen.size}. ${lastError.orEmpty()}".trim(), error = true)
+                show(Msg(R.string.done_partly, savedCount, chosen.size, lastError!!), error = true)
             }
             // Leave only the failed ones selected, ready to retry.
             if (gallery === from) selected = failed
         }
     }
 
-    private fun work(kind: Task, message: String, block: suspend () -> Unit) {
+    private fun work(kind: Task, message: Msg, block: suspend () -> Unit) {
         task = kind
         progress = null
         show(message)
@@ -294,7 +293,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "$kind failed: ${e.javaClass.simpleName}")
-                show(e.message ?: "No se pudo descargar. Inténtalo de nuevo.", error = true)
+                show(e.explanation(R.string.error_download), error = true)
             } finally {
                 task = null
             }
@@ -304,30 +303,30 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     fun updateEngine() {
         if (updatingEngine) return
         updatingEngine = true
-        engineStatus = "Buscando una versión nueva…"
+        engineStatus = Msg(R.string.engine_checking)
         viewModelScope.launch {
             try {
                 Engine.ensureReady(context)
                 val updated = YtDlp.update(context)
-                val version = YtDlp.installedVersion(context)
-                engineStatus = if (updated) "Motor actualizado: yt-dlp $version" else "Ya tienes la última versión: yt-dlp $version"
+                val version = YtDlp.installedVersion(context).orEmpty()
+                engineStatus = if (updated) Msg(R.string.engine_updated, version) else Msg(R.string.engine_latest, version)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "yt-dlp was not updated", e)
-                engineStatus = "No se pudo actualizar. Sigue funcionando yt-dlp ${YtDlp.installedVersion(context)}"
+                engineStatus = Msg(R.string.engine_not_updated, YtDlp.installedVersion(context).orEmpty())
             } finally {
                 updatingEngine = false
             }
         }
     }
 
-    fun show(message: String, error: Boolean = false) {
-        status = message
+    fun show(message: Msg, error: Boolean = false) {
+        status = listOf(message)
         isError = error
     }
 
-    private fun say(message: String) = show(message)
+    private fun say(message: Msg) = show(message)
 
     private companion object {
         const val KEY_URL = "url"
@@ -345,17 +344,17 @@ internal fun tabsOf(video: Video): List<Tab> = buildList {
 /**
  * The fragment written by the user, in seconds; an empty end means "no limit".
  *
- * @throws IllegalArgumentException with a message for the user
+ * @throws UserError when it makes no sense
  */
 internal fun clip(start: String, end: String, duration: Int?): Pair<Int?, Int?> {
     fun time(text: String): Int? =
-        if (text.isBlank()) null else requireNotNull(parseTime(text)) { "Formato de tiempo no válido. Usa SS, MM:SS o HH:MM:SS." }
+        if (text.isBlank()) null else parseTime(text) ?: throw UserError(Msg(R.string.clip_bad_time))
 
     val from = time(start)
     val to = time(end)
-    require(to == null || to > (from ?: 0)) { "El tiempo de fin debe ser mayor que el de inicio." }
-    require(from == null || duration == null || from < duration) {
-        "El inicio está fuera del vídeo, que dura ${durationText(duration!!)}."
+    if (to != null && to <= (from ?: 0)) throw UserError(Msg(R.string.clip_bad_end))
+    if (from != null && duration != null && from >= duration) {
+        throw UserError(Msg(R.string.clip_bad_start, durationText(duration)))
     }
     return from to to
 }

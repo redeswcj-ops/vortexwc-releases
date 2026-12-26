@@ -2,7 +2,6 @@ package com.vortexwc.app
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -21,13 +20,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-class MainActivity : ComponentActivity() {
+class MainActivity : LocalizedActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,7 +98,7 @@ fun VortexWCScreen(viewModel: MainViewModel) {
 
         // Header
         Column {
-            // The button goes below the name when the text is large.
+            // The buttons go below the name when the text is large.
             FlowRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
@@ -109,15 +109,19 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF2563EB)
                 )
-                OutlinedButton(
-                    onClick = { context.startActivity(Intent(context, AccountsActivity::class.java)) },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Mis cuentas")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LanguageButton(short = true)
+                    OutlinedButton(
+                        onClick = { context.startActivity(Intent(context, AccountsActivity::class.java)) },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(stringResource(R.string.accounts_title))
+                    }
                 }
             }
             Text(
-                text = "Descarga vídeos, música e imágenes directo en tu teléfono (con tu propia conexión)",
+                text = stringResource(R.string.tagline),
                 fontSize = 14.sp,
                 color = Color(0xFF5B6B82)
             )
@@ -127,7 +131,7 @@ fun VortexWCScreen(viewModel: MainViewModel) {
             OutlinedTextField(
                 value = viewModel.url,
                 onValueChange = viewModel::changeUrl,
-                label = { Text("Enlace") },
+                label = { Text(stringResource(R.string.link)) },
                 placeholder = { Text("https://…") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
@@ -140,14 +144,14 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                     onClick = { viewModel.receiveText(clipboard.getText()?.text) },
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Pegar")
+                    Text(stringResource(R.string.paste))
                 }
                 OutlinedButton(
                     onClick = { viewModel.changeUrl("") },
                     enabled = viewModel.url.isNotEmpty(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Limpiar")
+                    Text(stringResource(R.string.clear))
                 }
             }
             val buttonModifier = Modifier
@@ -159,7 +163,7 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                     shape = RoundedCornerShape(14.dp),
                     modifier = buttonModifier
                 ) {
-                    Text("Cancelar búsqueda", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cancel_search), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
                 Button(
@@ -168,7 +172,7 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                     shape = RoundedCornerShape(14.dp),
                     modifier = buttonModifier
                 ) {
-                    Text("Buscar", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.search), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
             if (preview == null && gallery == null && list == null) StatusBlock(viewModel)
@@ -191,13 +195,13 @@ fun VortexWCScreen(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Consejo rápido",
+                    text = stringResource(R.string.tip_title),
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0369A1),
                     fontSize = 14.sp
                 )
                 Text(
-                    text = "También puedes pulsar «Compartir» desde YouTube, TikTok o Instagram y elegir VortexWC para ver las opciones al instante.",
+                    text = stringResource(R.string.tip_text),
                     color = Color(0xFF0C4A6E),
                     fontSize = 13.sp
                 )
@@ -207,13 +211,13 @@ fun VortexWCScreen(viewModel: MainViewModel) {
         // yt-dlp must keep up with the changes of each website
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = viewModel.engineStatus,
+                text = viewModel.engineStatus.text(),
                 fontSize = 12.sp,
                 color = Color(0xFF5B6B82),
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = viewModel::updateEngine, enabled = !viewModel.updatingEngine) {
-                Text("Actualizar motor", fontSize = 12.sp)
+                Text(stringResource(R.string.update_engine), fontSize = 12.sp)
             }
         }
         OutlinedButton(
@@ -221,7 +225,7 @@ fun VortexWCScreen(viewModel: MainViewModel) {
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Acerca de VortexWC · ${BuildConfig.VERSION_NAME}")
+            Text(stringResource(R.string.about_app, BuildConfig.VERSION_NAME))
         }
     }
 }

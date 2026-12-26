@@ -30,7 +30,8 @@ internal fun vimeoPlayer(url: String): String? {
 internal class RedditStream(val addresses: List<String>, val poster: String?, val duration: Double?)
 
 internal class RedditPost(
-    val title: String,
+    /** Null when it says none. */
+    val title: String?,
     val community: String?,
     val stream: RedditStream?,
     val items: List<GalleryItem>,
@@ -42,10 +43,8 @@ internal object Reddit {
     private const val MAX_REDIRECTS = 6
     private const val MAX_PAGE_BYTES = 5_000_000
     private const val USER_AGENT = "VortexWC/${BuildConfig.VERSION_NAME} (Android)"
-    private const val NOT_PUBLIC = "Reddit no muestra esta publicación sin cuenta: puede ser privada, para adultos o haberse " +
-        "eliminado. Si tu cuenta puede verla, conéctala en «Mis cuentas»."
-    private const val REFUSED = "Reddit ha rechazado la consulta desde esta conexión. Espera un rato, prueba con otra red " +
-        "(wifi o datos) o conecta tu cuenta en «Mis cuentas»."
+    private val NOT_PUBLIC = Msg(R.string.reddit_not_public)
+    private val REFUSED = Msg(R.string.reddit_refused)
 
     private val POST = Regex("^(?:/(r|user|u)/([\\w-]+))?/(?:comments|gallery)/(\\w+)(?:/|$)")
     private val SHORT = Regex("^/(\\w+)/?$")
@@ -100,10 +99,10 @@ internal object Reddit {
         return RedditStream(listOf("$base/DASHPlaylist.mpd", signed ?: "$base/HLSPlaylist.m3u8"), poster, duration)
     }
 
-    /** @throws IOException with a message for the user */
+    /** @throws RedditException with an explanation */
     suspend fun read(link: String): RedditPost = runInterruptible(Dispatchers.IO) {
         videoId(link)?.let { id ->
-            return@runInterruptible RedditPost("Vídeo de Reddit $id", null, streamOf(id), emptyList(), linked = false)
+            return@runInterruptible RedditPost(null, null, streamOf(id), emptyList(), linked = false)
         }
         try {
             var url = link.toHttps()
@@ -120,7 +119,7 @@ internal object Reddit {
         } catch (e: JSONException) {
             throw RedditException(NOT_PUBLIC)
         } catch (e: IOException) {
-            throw RedditException("No hay conexión o Reddit no responde. Comprueba internet e inténtalo de nuevo.")
+            throw RedditException(Msg(R.string.reddit_network))
         }
     }
 
@@ -151,7 +150,7 @@ internal object Reddit {
         if (!address.startsWith("https://www.reddit.com/")) return null
         val parts = parseUri(address)?.path.orEmpty().split('/')
         val community = if (parts.size > 2 && parts[1] == "r") "r/${parts[2]}" else null
-        val name = title.orEmpty().ifEmpty { "Publicación de Reddit" }
+        val name = title?.ifEmpty { null }
 
         val source = player?.get("src")?.takeIf(::isMedia)
         if (source != null) {
@@ -279,8 +278,7 @@ internal object Reddit {
     }
 }
 
-/** Its message is ready to show. */
-internal class RedditException(message: String) : IOException(message)
+internal class RedditException(msg: Msg) : UserError(msg)
 
 private fun URI.isHost(name: String): Boolean = host.orEmpty().equals(name, ignoreCase = true)
 

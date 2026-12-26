@@ -97,8 +97,8 @@ object Engine {
         killer.cancel()
         when {
             output.isNotBlank() -> output
-            timedOut.get() -> throw IOException("La red ha tardado demasiado en responder. Inténtalo de nuevo.")
-            else -> throw IOException("El motor de imágenes falló: ${errorText.trim().takeLast(180)}")
+            timedOut.get() -> throw UserError(Msg(R.string.error_timeout))
+            else -> throw UserError(Msg(R.string.error_images_engine, errorText.trim().takeLast(180)))
         }
     }
 
@@ -124,7 +124,7 @@ object Engine {
                     file.outputStream().use { zip.copyTo(it) }
                 }
             }
-            if (!partial.renameTo(target)) throw IOException("No se pudo preparar el motor de imágenes.")
+            if (!partial.renameTo(target)) throw UserError(Msg(R.string.error_images_prepare))
         }
         galleryDir = target
         target

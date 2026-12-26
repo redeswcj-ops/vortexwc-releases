@@ -105,7 +105,7 @@ object YtDlp {
     private fun replace(context: Context, candidate: File, version: String) {
         // Without the version file, an interruption here means "unknown": the next start reinstalls.
         versionFile(context).delete()
-        if (!candidate.renameTo(binary(context))) throw IOException("No se pudo instalar yt-dlp.")
+        if (!candidate.renameTo(binary(context))) throw IOException("yt-dlp could not be installed")
         versionFile(context).writeText(version)
     }
 

@@ -29,7 +29,7 @@ data class Gallery(
     val items: List<GalleryItem>,
     val truncated: Boolean,
     val usedAccount: Boolean,
-    val notice: String? = null,
+    val notice: Msg? = null,
 ) : Found
 
 object GalleryService {
@@ -41,9 +41,9 @@ object GalleryService {
         val json = try {
             JSONObject(output)
         } catch (e: JSONException) {
-            throw IOException("El motor de imágenes dio una respuesta no válida.", e)
+            throw UserError(Msg(R.string.error_images_answer), e)
         }
-        json.text("error")?.let { throw IOException(it) }
+        json.text("error")?.let { throw UserError(scriptError(it, json.text("detail"))) }
 
         val array = json.getJSONArray("items")
         val items = (0 until array.length()).map { index ->
@@ -60,9 +60,12 @@ object GalleryService {
             )
         }
         val title = json.text("title")?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
-            ?: "Publicación de ${json.text("uploader") ?: json.text("platform") ?: "imágenes"}"
+            ?: untitled(json.text("uploader") ?: json.text("platform")).text(Language.localized(context))
         return Gallery(title, items, json.optBoolean("truncated"), json.optBoolean("account"))
     }
+
+    private fun untitled(author: String?) =
+        if (author == null) Msg(R.string.title_post_images) else Msg(R.string.title_post_from, author)
 
     /** The session of the link's own network, if the user connected it. */
     private suspend fun accountFor(context: Context, url: String): String? = withContext(Dispatchers.IO) {
@@ -88,7 +91,7 @@ object GalleryService {
                 failure = failure ?: e
             }
         }
-        throw failure ?: IOException("No se pudo descargar el archivo.")
+        throw failure ?: UserError(Msg(R.string.error_file))
     }
 
     /** File name made from the post title: safe on every storage and short enough. */
@@ -103,10 +106,10 @@ object GalleryService {
         val connection = open(item, url)
         try {
             val code = connection.responseCode
-            if (code !in 200..299) throw IOException("El servidor respondió con el error $code.")
+            if (code !in 200..299) throw UserError(Msg(R.string.error_server_code, code))
 
             val mime = mimeType(connection.contentType, item.ext)
-                ?: throw IOException("El servidor no devolvió una imagen ni un vídeo.")
+                ?: throw UserError(Msg(R.string.error_server_type))
             val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: item.ext
             connection.inputStream.use { PhoneStorage.save(context, it, "$baseName.$ext", mime) }
         } finally {
@@ -137,9 +140,9 @@ object GalleryService {
             if (location == null) return connection
             connection.disconnect()
             target = URL(target, location)
-            if (target.protocol != "https") throw IOException("El servidor redirigió a una dirección no segura.")
+            if (target.protocol != "https") throw UserError(Msg(R.string.error_server_insecure))
         }
-        throw IOException("El servidor redirige demasiadas veces.")
+        throw UserError(Msg(R.string.error_server_redirects))
     }
 
     private fun mimeType(contentType: String?, ext: String): String? {
@@ -152,4 +155,18 @@ object GalleryService {
             else -> null // an HTML page with an error, for instance
         }
     }
+}
+
+/** Explains the error codes of vortex_gallery.py. */
+internal fun scriptError(code: String, detail: String?): Msg = when (code) {
+    "drm" -> Msg(R.string.error_drm)
+    "challenge" -> Msg(R.string.error_images_challenge)
+    "account" -> Msg(R.string.error_images_account)
+    "login" -> Msg(R.string.error_images_login)
+    "rate_limit" -> Msg(R.string.error_images_too_many)
+    "not_found" -> Msg(R.string.error_images_not_found)
+    "network" -> Msg(R.string.error_images_network)
+    "unsupported" -> Msg(R.string.error_images_unsupported)
+    "empty" -> Msg(R.string.error_images_empty)
+    else -> Msg(R.string.error_images_read, detail ?: code)
 }

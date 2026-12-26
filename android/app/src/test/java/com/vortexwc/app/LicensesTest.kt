@@ -18,6 +18,8 @@ class LicensesTest {
         components.forEach {
             assertTrue(it.name, it.license.isNotBlank() && it.url.startsWith("https://"))
             assertTrue(it.name, it.texts.isNotEmpty() || it.note.isNotBlank())
+            assertTrue(it.name, it.group in LICENSE_GROUPS)
+            assertTrue(it.name, !it.note.startsWith("@") || it.note in LICENSE_NOTES)
         }
     }
 

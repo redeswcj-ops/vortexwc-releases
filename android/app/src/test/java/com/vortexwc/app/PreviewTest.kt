@@ -7,9 +7,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.Locale
+
+/** Stands for the texts, which only exist on a phone. */
+internal val NAMER: (Msg) -> String = { it.toString() }
 
 class PreviewTest {
+    @Before
+    fun useSpanish() = Locale.setDefault(Locale("es", "ES"))
+
     private val reel = """
         {"title": "Video by someone", "uploader": "Someone", "extractor_key": "Instagram", "duration": 31.4,
          "description": null, "thumbnail": "http://cdn.example/b.jpg",
@@ -25,7 +33,7 @@ class PreviewTest {
          ]}
     """
 
-    private fun video(json: String) = readInfo(JSONObject(json), usedAccount = false) as Video
+    private fun video(json: String) = readInfo(JSONObject(json), usedAccount = false, NAMER) as Video
 
     @Test
     fun readsVideo() {
@@ -64,6 +72,7 @@ class PreviewTest {
                     {"title": "Bad", "url": "abc"}]}""",
             ),
             usedAccount = false,
+            NAMER,
         ) as VideoList
         assertEquals(listOf("One", "Two"), list.entries.map { it.title })
         assertNull(list.entries[0].info)
@@ -86,7 +95,7 @@ class PreviewTest {
         assertEquals(10 to 20, clip("0:10", "20", 100))
         assertEquals(null to 20, clip("", "20", null))
         listOf("x" to "", "20" to "10", "" to "0", "100" to "").forEach { (start, end) ->
-            assertThrows(IllegalArgumentException::class.java) { clip(start, end, 100) }
+            assertThrows(UserError::class.java) { clip(start, end, 100) }
         }
     }
 
@@ -138,21 +147,20 @@ class PreviewTest {
         reader.read("[download] Destination: /x/media.f137.mp4")
         val video = reader.read("[download]  50.0% of 10.00MiB at 1.00MiB/s ETA 00:05")!!
         assertEquals(0.425f, video.fraction!!, 0.001f)
-        assertEquals("Descargando: 42 % (faltan 00:05)", video.message)
+        assertEquals(Msg(R.string.status_downloading_left, 42, "00:05"), video.message)
         reader.read("[download] Destination: /x/media.f140.m4a")
         assertTrue(reader.read("[download]  50.0% of 1.00MiB")!!.fraction!! > 0.85f)
-        assertEquals("Procesando…", reader.read("[Merger] Merging formats")!!.message)
+        assertEquals(Msg(R.string.status_processing), reader.read("[Merger] Merging formats")!!.message)
     }
 
     @Test
     fun errorsKnowWhetherTheAccountWasUsed() {
         val site = siteFor("https://www.instagram.com/p/a/")
         val login = "ERROR: [Instagram] a: login required"
-        assertTrue(downloadError(login, site).contains("conéctala"))
-        assertTrue(downloadError(login, site, usedAccount = true).contains("con tu cuenta de Instagram"))
-        assertFalse(downloadError(login, site, usedAccount = true).contains("conéctala"))
+        assertEquals(Msg(R.string.error_account_needed, "Instagram"), downloadError(login, site))
+        assertEquals(Msg(R.string.error_account_not_enough, "Instagram"), downloadError(login, site, usedAccount = true))
         val expired = "WARNING: The provided YouTube account cookies are no longer valid.\nERROR: [youtube] a: Sign in, login"
-        assertTrue(downloadError(expired, site, usedAccount = true).contains("caducado"))
+        assertEquals(Msg(R.string.error_session_expired, "Instagram"), downloadError(expired, site, usedAccount = true))
         assertEquals(Failure.NO_VIDEO, failureKind("ERROR: Unsupported URL: https://a.example"))
         assertEquals(Failure.OTHER, failureKind(login))
     }

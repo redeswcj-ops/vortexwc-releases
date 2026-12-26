@@ -30,7 +30,7 @@ class DownloadTest {
     private val reel: String
         get() {
             val link = InstrumentationRegistry.getArguments().getString("reel")
-            assumeTrue("Falta el argumento «reel»", !link.isNullOrBlank())
+            assumeTrue("The argument «reel» is missing", !link.isNullOrBlank())
             return link!!
         }
     private val vimeo = "https://vimeo.com/22439234"
@@ -141,7 +141,7 @@ class DownloadTest {
         assertTrue(model.gallery!!.items.isNotEmpty())
         instrumentation.runOnMainSync(model::saveSelected)
         finish(model)
-        assertTrue(model.status, model.status.contains("en tu galería"))
+        assertEquals(R.plurals.done_gallery, model.status.single().id)
     }
 
     @Test
@@ -149,11 +149,11 @@ class DownloadTest {
         lateinit var model: MainViewModel
         instrumentation.runOnMainSync {
             model = MainViewModel(app, SavedStateHandle())
-            model.receiveText("Mira: $commons")
+            model.receiveText("Look: $commons")
             model.cancelSearch()
         }
         finish(model)
-        assertEquals("Búsqueda cancelada.", model.status)
+        assertEquals(listOf(Msg(R.string.status_cancelled)), model.status)
         assertNull(model.preview)
     }
 
@@ -164,15 +164,16 @@ class DownloadTest {
         options: (MainViewModel) -> Unit = {},
     ) {
         val model = search(link)
-        assertNotNull(model.status, model.preview)
+        assertNotNull(textOf(model), model.preview)
         instrumentation.runOnMainSync {
             model.tab = tab
             options(model)
             model.download()
         }
         finish(model)
-        assertTrue(model.status, model.status.startsWith("¡Listo!"))
-        assertTrue(model.status, model.status.lines().first().endsWith(ending))
+        val done = model.status.first()
+        assertEquals(if (tab == Tab.COVER) R.string.done_cover else R.string.done_saved, done.id)
+        assertTrue(textOf(model), done.args.last().toString().endsWith(ending))
     }
 
     private fun search(link: String): MainViewModel {
@@ -188,11 +189,13 @@ class DownloadTest {
     private fun finish(model: MainViewModel) {
         val deadline = System.currentTimeMillis() + 300_000
         while (model.task != null && System.currentTimeMillis() < deadline) Thread.sleep(500)
-        Log.i(TAG, model.status)
+        Log.i(TAG, textOf(model))
         // YouTube refuses data centres: the test is then skipped, which proves nothing either way.
-        assumeFalse(model.status, model.isError && "no eres un robot" in model.status)
-        assertFalse(model.status, model.isError)
+        assumeFalse(textOf(model), model.isError && model.status.single().id == R.string.error_robot)
+        assertFalse(textOf(model), model.isError)
     }
+
+    private fun textOf(model: MainViewModel) = model.status.joinToString("\n") { it.text(app) }
 
     private companion object {
         const val TAG = "VortexTest"

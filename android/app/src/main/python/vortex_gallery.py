@@ -2,7 +2,7 @@
 
 Reads the user's session from stdin, if there is one: {"extractor", "domain", "cookies"}.
 Prints one JSON object on stdout: {"title", "uploader", "platform", "items", "truncated",
-"account"} or {"error"}. Never print cookies: stderr can end up in an error message.
+"account"} or {"error": code, "detail"}, which the app translates. Never print cookies: stderr can end up in an error message.
 """
 
 import json
@@ -235,24 +235,22 @@ def from_gallery_dl(url, account=None):
     }
 
 
-def friendly_error(exc, account):
+def error_code(exc, account):
     text = f"{type(exc).__name__}: {exc}"
     low = text.lower()
     if "drm" in low:
-        return "Este contenido está protegido por DRM y no se puede descargar."
+        return "drm"
     if any(k in low for k in ("challenge", "checkpoint", "captcha")):
-        return "La red pide una comprobación de seguridad. Complétala en su app o web oficial y vuelve a probar."
+        return "challenge"
     if any(k in low for k in ("login", "log in", "authrequired", "authentication", "cookies", "private", "authorizationerror")):
-        if account:
-            return "Tu cuenta no puede ver este contenido o la sesión ha caducado. Vuelve a conectarla en «Mis cuentas»."
-        return "Este contenido es privado o la red exige iniciar sesión. Si tu cuenta puede verlo, conéctala en «Mis cuentas»."
+        return "account" if account else "login"
     if any(k in low for k in ("429", "rate limit", "rate-limit", "too many")):
-        return "La red ha limitado las peticiones. Espera unos minutos y vuelve a intentarlo."
+        return "rate_limit"
     if any(k in low for k in ("notfound", "404", "not found", "could not be found")):
-        return "La publicación no existe o se ha borrado."
+        return "not_found"
     if any(k in low for k in ("connectionerror", "timed out", "resolve", "network is unreachable")):
-        return "No se pudo conectar. Comprueba tu conexión a Internet."
-    return f"No se pudieron leer las imágenes: {text[:180]}"
+        return "network"
+    return "unknown"
 
 
 def read(url, account):
@@ -277,11 +275,11 @@ def main(url, account=None):
         result = read(url, account)
     except Exception as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
-        return {"error": friendly_error(exc, account)}
+        return {"error": error_code(exc, account), "detail": f"{type(exc).__name__}: {exc}"[:180]}
     if result is None:
-        return {"error": "Esta web no está entre las compatibles para descargar imágenes."}
+        return {"error": "unsupported"}
     if not result["items"]:
-        return {"error": "No encontramos imágenes ni vídeos en este enlace."}
+        return {"error": "empty"}
     return result
 
 

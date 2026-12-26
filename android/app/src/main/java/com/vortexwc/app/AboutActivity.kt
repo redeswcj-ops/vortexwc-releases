@@ -2,7 +2,6 @@ package com.vortexwc.app
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,7 +39,7 @@ private const val WEBSITE_URL = "https://vortex.wicer.app"
 private const val RELEASES_URL = "https://github.com/redeswcj-ops/vortexwc-releases/releases"
 
 /** Installed version, what the app does and where to find the rest. */
-class AboutActivity : ComponentActivity() {
+class AboutActivity : LocalizedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -58,7 +58,7 @@ private fun AboutScreen(onClose: () -> Unit) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        Header("Acerca de", onClose)
+        Header(stringResource(R.string.about_title), onClose)
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -72,39 +72,34 @@ private fun AboutScreen(onClose: () -> Unit) {
                 AppIcon()
                 Column {
                     Text("VortexWC", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Versión ${BuildConfig.VERSION_NAME}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Motor yt-dlp $engine", fontSize = 13.sp, color = Color(0xFF475569))
+                    Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.engine_version, engine), fontSize = 13.sp, color = Color(0xFF475569))
                 }
             }
+            Section(stringResource(R.string.language)) { LanguageButton() }
             Section(
-                "Qué hace",
-                "Descarga vídeos, música en MP3 y fotos a partir de un enlace y los guarda en tu teléfono.",
-                "Admite enlaces de YouTube, Instagram, TikTok, Facebook, X (Twitter), Pinterest, Reddit, Vimeo, " +
-                    "Dailymotion, Twitch, Flickr e Imgur, y de otras webs compatibles con sus motores, yt-dlp y gallery-dl.",
-                "No todos los enlaces funcionan: depende de cada red, y algunas piden iniciar sesión.",
+                stringResource(R.string.about_what),
+                stringResource(R.string.about_what_1),
+                stringResource(R.string.about_what_2),
+                stringResource(R.string.about_what_3),
             )
             Section(
-                "Privacidad",
-                "Las descargas usan la conexión de tu teléfono y van directas desde cada web, sin pasar por un servidor de VortexWC.",
-                "Conectar cuentas es opcional. Puedes hacerlo con ${SITES.joinToString { it.name }}.",
-                "La contraseña la escribes en la página oficial: VortexWC no la lee ni la guarda. " +
-                    "La sesión se guarda cifrada en este teléfono y puedes borrarla en «Mis cuentas».",
-                "Al abrirse, la app consulta GitHub como mucho una vez al día para actualizar yt-dlp.",
+                stringResource(R.string.about_privacy),
+                stringResource(R.string.about_privacy_1),
+                stringResource(R.string.about_privacy_2, SITES.joinToString { it.name }),
+                stringResource(R.string.about_privacy_3),
+                stringResource(R.string.about_privacy_4),
             )
-            Section(
-                "Uso responsable",
-                "VortexWC no descarga contenido protegido con DRM. Respeta los derechos de autor: " +
-                    "descarga solo lo que sea tuyo o tengas permiso para guardar.",
-            )
-            Section("Enlaces") {
-                Link("Web: ${WEBSITE_URL.removePrefix("https://")}", WEBSITE_URL)
-                Link("Versiones publicadas: ${RELEASES_URL.removePrefix("https://")}", RELEASES_URL)
-                Link("Código fuente: ${SOURCE_CODE_URL.removePrefix("https://")}", SOURCE_CODE_URL)
+            Section(stringResource(R.string.about_use), stringResource(R.string.about_use_1))
+            Section(stringResource(R.string.about_links)) {
+                Link(stringResource(R.string.about_web, WEBSITE_URL.removePrefix("https://")), WEBSITE_URL)
+                Link(stringResource(R.string.about_releases, RELEASES_URL.removePrefix("https://")), RELEASES_URL)
+                Link(stringResource(R.string.about_source, SOURCE_CODE_URL.removePrefix("https://")), SOURCE_CODE_URL)
                 OutlinedButton(
                     onClick = { context.startActivity(Intent(context, LicensesActivity::class.java)) },
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Licencias")
+                    Text(stringResource(R.string.licenses_title))
                 }
             }
         }

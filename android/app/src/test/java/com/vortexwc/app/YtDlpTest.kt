@@ -36,22 +36,34 @@ class YtDlpTest {
         """.trimIndent()
         assertEquals("[youtube] aaaaaaaaaaa: This video is unavailable", finalError(output))
         assertFalse(isDrmError(output))
-        assertTrue(downloadError(output, null).startsWith("Este vídeo no está disponible"))
+        assertEquals(Msg(R.string.error_unavailable), downloadError(output, null))
     }
 
     @Test
     fun commonErrorsAreExplained() {
         fun explain(error: String, link: String = "https://youtu.be/a") = downloadError("ERROR: $error", siteFor(link))
-        assertTrue(explain("[youtube] a: Unable to download API page: HTTP Error 400: Bad Request").contains("Actualizar motor"))
-        assertTrue(explain("[youtube] a: Requested format is not available. Use --list-formats").contains("Actualizar motor"))
-        assertTrue(explain("[youtube] a: Sign in to confirm you’re not a bot. Use --cookies").contains("robot"))
-        assertTrue(explain("[generic] x: Unable to download webpage: [Errno 7] No address associated with hostname").contains("conexión"))
-        assertTrue(explain("[Instagram] a: login required", "https://www.instagram.com/p/a/").contains("Mis cuentas"))
-        val refused = explain("[vimeo] 1: Unable to download webpage: HTTP Error 401: Unauthorized", "https://vimeo.com/1")
-        assertTrue(refused.startsWith("Vimeo ha rechazado"))
-        assertTrue(explain("[x] 1: Unable to download webpage: HTTP Error 403: Forbidden").contains("Actualizar motor"))
-        assertTrue(explain("[a] b: This site is known to use DRM protection").contains("DRM"))
-        assertEquals("No se pudo descargar. Detalle: Something odd", explain("[abc] x1: Something odd; please report this issue"))
-        assertEquals("No se pudo descargar. Inténtalo de nuevo.", downloadError("", null))
+        val refused = Msg(R.string.error_refused)
+        assertEquals(refused, explain("[youtube] a: Unable to download API page: HTTP Error 400: Bad Request"))
+        assertEquals(refused, explain("[youtube] a: Requested format is not available. Use --list-formats"))
+        assertEquals(refused, explain("[x] 1: Unable to download webpage: HTTP Error 403: Forbidden"))
+        assertEquals(Msg(R.string.error_robot), explain("[youtube] a: Sign in to confirm you’re not a bot. Use --cookies"))
+        assertEquals(
+            Msg(R.string.error_network),
+            explain("[generic] x: Unable to download webpage: [Errno 7] No address associated with hostname"),
+        )
+        assertEquals(
+            Msg(R.string.error_account_needed, "Instagram"),
+            explain("[Instagram] a: login required", "https://www.instagram.com/p/a/"),
+        )
+        assertEquals(
+            Msg(R.string.error_vimeo),
+            explain("[vimeo] 1: Unable to download webpage: HTTP Error 401: Unauthorized", "https://vimeo.com/1"),
+        )
+        assertEquals(Msg(R.string.error_drm), explain("[a] b: This site is known to use DRM protection"))
+        assertEquals(
+            Msg(R.string.error_download_detail, "Something odd"),
+            explain("[abc] x1: Something odd; please report this issue"),
+        )
+        assertEquals(Msg(R.string.error_download), downloadError("", null))
     }
 }

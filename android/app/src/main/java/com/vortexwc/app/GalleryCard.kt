@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,25 +56,25 @@ fun GalleryCard(viewModel: MainViewModel, gallery: Gallery) {
             overflow = TextOverflow.Ellipsis
         )
         if (gallery.notice != null) {
-            Text(text = gallery.notice, fontSize = 13.sp, color = Color(0xFF92400E))
+            Text(text = gallery.notice.text(), fontSize = 13.sp, color = Color(0xFF92400E))
         }
         if (gallery.truncated) {
             Text(
-                text = "Hay más contenido: solo mostramos los primeros ${gallery.items.size} archivos.",
+                text = pluralStringResource(R.plurals.gallery_truncated, gallery.items.size, gallery.items.size),
                 fontSize = 13.sp,
                 color = Color(0xFF92400E)
             )
         }
         if (gallery.usedAccount) {
             Text(
-                text = "Leído con tu cuenta. Guardar mucho de una vez puede hacer que la red la limite.",
+                text = stringResource(R.string.gallery_account),
                 fontSize = 13.sp,
                 color = Color(0xFF92400E)
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "${selected.size} de ${gallery.items.size} seleccionadas",
+                text = stringResource(R.string.gallery_selected, selected.size, gallery.items.size),
                 fontSize = 13.sp,
                 modifier = Modifier.weight(1f)
             )
@@ -83,7 +85,7 @@ fun GalleryCard(viewModel: MainViewModel, gallery: Gallery) {
                 },
                 enabled = idle
             ) {
-                Text(if (allSelected) "Quitar todas" else "Elegir todas")
+                Text(if (allSelected) stringResource(R.string.gallery_none) else stringResource(R.string.gallery_all))
             }
         }
 
@@ -92,7 +94,12 @@ fun GalleryCard(viewModel: MainViewModel, gallery: Gallery) {
                 row.forEach { index ->
                     GalleryCell(
                         item = gallery.items[index],
-                        description = "${index + 1} de ${gallery.items.size}",
+                        description = stringResource(
+                            R.string.gallery_position,
+                            stringResource(if (gallery.items[index].isVideo) R.string.video else R.string.image),
+                            index + 1,
+                            gallery.items.size,
+                        ),
                         isSelected = index in selected,
                         enabled = idle,
                         onToggle = { checked ->
@@ -113,7 +120,7 @@ fun GalleryCard(viewModel: MainViewModel, gallery: Gallery) {
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
         ) {
-            Text("Guardar en la galería (${selected.size})", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.gallery_save, selected.size), fontWeight = FontWeight.Bold)
         }
         StatusBlock(viewModel)
     }
@@ -130,7 +137,6 @@ private fun GalleryCell(
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(12.dp)
-    val kind = if (item.isVideo) "Vídeo" else "Imagen"
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -138,7 +144,7 @@ private fun GalleryCell(
             .background(Color(0xFFE2E8F0))
             .border(3.dp, if (isSelected) Color(0xFF2563EB) else Color.Transparent, shape)
             .toggleable(value = isSelected, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
-            .semantics { contentDescription = "$kind $description" }
+            .semantics { contentDescription = description }
     ) {
         if (item.preview != null) {
             val request = remember(item) {
@@ -164,7 +170,7 @@ private fun GalleryCell(
         }
         if (item.isVideo) {
             Text(
-                text = "Vídeo",
+                text = stringResource(R.string.video),
                 color = Color.White,
                 fontSize = 11.sp,
                 modifier = Modifier

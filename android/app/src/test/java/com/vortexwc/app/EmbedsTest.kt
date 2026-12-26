@@ -79,6 +79,7 @@ class EmbedsTest {
                     {"format_id": "v", "ext": "mp4", "vcodec": "avc1", "acodec": "none", "height": 720}]}""",
             ),
             usedAccount = false,
+            NAMER,
         )
         assertTrue(video.hasAudio)
         val formats = JSONObject(video.info).getJSONArray("formats")

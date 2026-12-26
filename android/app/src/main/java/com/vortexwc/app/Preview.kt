@@ -41,6 +41,8 @@ const val MAX_ENTRIES = 100
 private const val MAX_SUBTITLES = 25
 private val MP4_PICTURE = listOf("avc", "h264", "hev", "hvc", "h265", "vp9", "vp09", "av01")
 private val MP4_SOUND = listOf("mp4a", "aac")
+
+/** After the language of the app. */
 private val PREFERRED_LANGUAGES = listOf("es", "en", "pt", "fr", "de", "it", "ja")
 private val LANGUAGE_CODE = Regex("[A-Za-z0-9_-]+")
 private val AUDIO_EXTS = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba")
@@ -49,24 +51,28 @@ private val PLATFORM_NAMES = mapOf(
     "TwitchClips" to "Twitch", "TwitchVod" to "Twitch", "Soundcloud" to "SoundCloud",
 )
 
-/** Reads the output of "yt-dlp -J". */
-internal fun readInfo(json: JSONObject, usedAccount: Boolean): Found {
-    val array = json.optJSONArray("entries") ?: return readVideo(json, usedAccount)
+/**
+ * Reads the output of "yt-dlp -J".
+ *
+ * @param name writes the title of what has none
+ */
+internal fun readInfo(json: JSONObject, usedAccount: Boolean, name: (Msg) -> String): Found {
+    val array = json.optJSONArray("entries") ?: return readVideo(json, usedAccount, name)
     val entries = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.mapIndexed { index, item ->
         val ready = item.optJSONArray("formats") != null
         // If its links expire, yt-dlp would go back to the page, which holds several videos.
         if (ready) item.remove("webpage_url")
         Entry(
-            title = item.text("title") ?: "Vídeo ${index + 1}",
+            title = item.text("title") ?: name(Msg(R.string.title_listed, index + 1)),
             duration = item.seconds(),
             url = if (ready) null else item.text("url") ?: item.text("webpage_url"),
             info = if (ready) item else null,
         )
     }.filter { it.info != null || it.url?.startsWith("http") == true }
-    return VideoList(json.text("title") ?: "Lista de vídeos", entries, usedAccount)
+    return VideoList(json.text("title") ?: name(Msg(R.string.title_list)), entries, usedAccount)
 }
 
-internal fun readVideo(json: JSONObject, usedAccount: Boolean): Video {
+internal fun readVideo(json: JSONObject, usedAccount: Boolean, name: (Msg) -> String): Video {
     val array = json.optJSONArray("formats")
     val formats = (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
     // HLS sound often comes without a codec name, and yt-dlp then avoids MP4 for no reason.
@@ -76,7 +82,7 @@ internal fun readVideo(json: JSONObject, usedAccount: Boolean): Video {
     val sounds = formats.filter { it.hasSound() }
     val headers = formats.firstOrNull()?.optJSONObject("http_headers")
     return Video(
-        title = json.text("title") ?: "Vídeo sin título",
+        title = json.text("title") ?: name(Msg(R.string.title_none)),
         author = json.text("uploader") ?: json.text("channel") ?: json.text("artist"),
         platform = platformName(json),
         duration = json.seconds(),
@@ -142,7 +148,7 @@ private fun subtitles(json: JSONObject): List<String> {
         .flatMap { json.optJSONObject(it)?.keys()?.asSequence()?.toList().orEmpty() }
         .filter { it != "live_chat" && LANGUAGE_CODE.matches(it) }
         .toSortedSet()
-    val preferred = PREFERRED_LANGUAGES.filter { it in languages }
+    val preferred = (listOf(Locale.getDefault().language) + PREFERRED_LANGUAGES).distinct().filter { it in languages }
     return (preferred + (languages - preferred.toSet())).take(MAX_SUBTITLES)
 }
 
@@ -184,11 +190,11 @@ internal fun String.toHttps(): String =
 
 internal fun sizeText(bytes: Long): String {
     val mb = bytes / 1_000_000.0
-    val spanish = Locale("es")
+    val locale = Locale.getDefault()
     return when {
-        mb >= 1000 -> "%.1f GB".format(spanish, mb / 1000)
-        mb >= 10 -> "%.0f MB".format(spanish, mb)
-        else -> "%.1f MB".format(spanish, maxOf(mb, 0.1))
+        mb >= 1000 -> "%.1f GB".format(locale, mb / 1000)
+        mb >= 10 -> "%.0f MB".format(locale, mb)
+        else -> "%.1f MB".format(locale, maxOf(mb, 0.1))
     }
 }
 

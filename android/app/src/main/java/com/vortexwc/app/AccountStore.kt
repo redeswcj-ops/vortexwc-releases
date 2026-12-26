@@ -50,7 +50,7 @@ object AccountStore {
         if (!source.exists()) return null
         return try {
             val data = AtomicFile(source).readFully()
-            if (data.size <= IV_SIZE) throw GeneralSecurityException("Archivo incompleto")
+            if (data.size <= IV_SIZE) throw GeneralSecurityException("Incomplete file")
             val cipher = Cipher.getInstance(CIPHER)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, IV_SIZE))
             cipher.updateAAD(site.id.toByteArray())

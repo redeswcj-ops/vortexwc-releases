@@ -54,6 +54,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,12 +69,15 @@ import java.util.Locale
 private val MUTED = Color(0xFF475569)
 private val WARNING = Color(0xFF92400E)
 
-private val VIDEO_FORMATS = listOf("mp4" to "MP4 (recomendado)", "mkv" to "MKV")
-private val AUDIO_FORMATS = listOf(
+@Composable
+private fun videoFormats() = listOf("mp4" to stringResource(R.string.format_recommended, "MP4"), "mkv" to "MKV")
+
+@Composable
+private fun audioFormats() = listOf(
     "mp3" to "MP3 (320 kbps)",
     "m4a" to "M4A (AAC)",
     "opus" to "Opus",
-    "wav" to "WAV (sin compresión)",
+    "wav" to stringResource(R.string.format_uncompressed, "WAV"),
 )
 
 /** The white card every block of the screen uses. */
@@ -107,7 +112,7 @@ fun StatusBlock(viewModel: MainViewModel) {
         }
     }
     Text(
-        text = viewModel.status,
+        text = viewModel.status.map { it.text() }.joinToString("\n"),
         fontSize = 13.sp,
         color = if (viewModel.isError) Color(0xFFBE123C) else MUTED,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
@@ -123,7 +128,7 @@ fun rememberStorageAccess(viewModel: MainViewModel): (() -> Unit) -> Unit {
         if (granted) {
             pending?.invoke()
         } else {
-            viewModel.show("Sin permiso de almacenamiento no podemos guardar en el teléfono.", error = true)
+            viewModel.show(Msg(R.string.storage_denied), error = true)
         }
         pending = null
     }
@@ -179,7 +184,7 @@ fun PreviewCard(viewModel: MainViewModel, video: Video) {
             Text(text = it, fontSize = 13.sp, color = MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (video.usedAccount) {
-            Text(text = "Leído con tu cuenta: sin ella esta web no lo muestra.", fontSize = 13.sp, color = WARNING)
+            Text(text = stringResource(R.string.read_with_account), fontSize = 13.sp, color = WARNING)
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,9 +196,9 @@ fun PreviewCard(viewModel: MainViewModel, video: Video) {
                     label = {
                         Text(
                             when (value) {
-                                Tab.VIDEO -> "Vídeo"
-                                Tab.AUDIO -> "Audio"
-                                Tab.COVER -> "Portada"
+                                Tab.VIDEO -> stringResource(R.string.video)
+                                Tab.AUDIO -> stringResource(R.string.audio)
+                                Tab.COVER -> stringResource(R.string.cover)
                             }
                         )
                     }
@@ -204,30 +209,30 @@ fun PreviewCard(viewModel: MainViewModel, video: Video) {
         when (tab) {
             Tab.VIDEO -> {
                 Picker(
-                    label = "Calidad",
-                    options = listOf<Pair<Int?, String>>(null to "Máxima disponible") +
+                    label = stringResource(R.string.quality),
+                    options = listOf<Pair<Int?, String>>(null to stringResource(R.string.quality_best)) +
                         video.qualities.map { it.res to it.label },
                     selected = viewModel.quality,
                     enabled = idle,
                     onSelect = { viewModel.quality = it }
                 )
                 Picker(
-                    label = "Formato",
-                    options = VIDEO_FORMATS,
+                    label = stringResource(R.string.format),
+                    options = videoFormats(),
                     selected = viewModel.videoFormat,
                     enabled = idle,
                     onSelect = { viewModel.videoFormat = it }
                 )
             }
             Tab.AUDIO -> Picker(
-                label = "Formato",
-                options = AUDIO_FORMATS,
+                label = stringResource(R.string.format),
+                options = audioFormats(),
                 selected = viewModel.audioFormat,
                 enabled = idle,
                 onSelect = { viewModel.audioFormat = it }
             )
             Tab.COVER -> Text(
-                text = "Guarda la imagen de portada con el mayor tamaño que ofrezca la web.",
+                text = stringResource(R.string.cover_text),
                 fontSize = 13.sp,
                 color = MUTED
             )
@@ -245,11 +250,11 @@ fun PreviewCard(viewModel: MainViewModel, video: Video) {
         ) {
             Text(
                 text = when {
-                    viewModel.task == Task.DOWNLOADING -> "Descargando…"
-                    viewModel.task == Task.SAVING -> "Guardando…"
-                    tab == Tab.VIDEO -> "Descargar vídeo"
-                    tab == Tab.AUDIO -> "Descargar audio"
-                    else -> "Descargar portada"
+                    viewModel.task == Task.DOWNLOADING -> stringResource(R.string.downloading_short)
+                    viewModel.task == Task.SAVING -> stringResource(R.string.saving)
+                    tab == Tab.VIDEO -> stringResource(R.string.download_video)
+                    tab == Tab.AUDIO -> stringResource(R.string.download_audio)
+                    else -> stringResource(R.string.download_cover)
                 },
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
@@ -259,7 +264,7 @@ fun PreviewCard(viewModel: MainViewModel, video: Video) {
 
         if (!holdsOnlyVideos(viewModel.url) && !Reddit.supports(viewModel.url)) {
             TextButton(onClick = viewModel::searchPhotos, enabled = idle) {
-                Text("¿La publicación tiene fotos? Buscarlas")
+                Text(stringResource(R.string.search_photos))
             }
         }
     }
@@ -273,9 +278,9 @@ fun ListCard(viewModel: MainViewModel, list: VideoList) {
         Text(text = list.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
             text = if (list.entries.size >= MAX_ENTRIES) {
-                "Mostramos los primeros $MAX_ENTRIES. Toca uno para ver sus opciones."
+                stringResource(R.string.list_truncated, MAX_ENTRIES)
             } else {
-                "${list.entries.size} vídeos. Toca uno para ver sus opciones."
+                pluralStringResource(R.plurals.list_count, list.entries.size, list.entries.size)
             },
             fontSize = 13.sp,
             color = MUTED
@@ -311,7 +316,7 @@ fun ListCard(viewModel: MainViewModel, list: VideoList) {
 fun BackToList(viewModel: MainViewModel) {
     if (viewModel.list == null) return
     TextButton(onClick = viewModel::backToList, enabled = viewModel.task == null) {
-        Text("‹ Volver a la lista")
+        Text(stringResource(R.string.back_to_list))
     }
 }
 
@@ -336,7 +341,7 @@ private fun Cover(video: Video) {
     ) {
         AsyncImage(
             model = request,
-            contentDescription = "Portada de ${video.title}",
+            contentDescription = stringResource(R.string.cover_of, video.title),
             contentScale = ContentScale.Fit,
             onError = { if (address == video.covers.getOrNull(candidate)) candidate++ },
             modifier = Modifier.fillMaxSize()
@@ -349,13 +354,13 @@ private fun Cover(video: Video) {
 private fun MoreOptions(viewModel: MainViewModel, video: Video, idle: Boolean) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) {
-        Text(if (expanded) "Menos opciones" else "Más opciones")
+        Text(if (expanded) stringResource(R.string.options_less) else stringResource(R.string.options_more))
     }
     if (!expanded) return
 
     val audioOnly = viewModel.tab == Tab.AUDIO
     Text(
-        text = "Solo un fragmento (vacío = entero). Ejemplo: 1:30",
+        text = stringResource(R.string.fragment),
         fontSize = 13.sp,
         color = MUTED
     )
@@ -364,23 +369,23 @@ private fun MoreOptions(viewModel: MainViewModel, video: Video, idle: Boolean) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         maxItemsInEachRow = 2
     ) {
-        TimeField("Desde", viewModel.start, idle, Modifier.weight(1f)) { viewModel.start = it }
-        TimeField("Hasta", viewModel.end, idle, Modifier.weight(1f)) { viewModel.end = it }
+        TimeField(stringResource(R.string.from), viewModel.start, idle, Modifier.weight(1f)) { viewModel.start = it }
+        TimeField(stringResource(R.string.to), viewModel.end, idle, Modifier.weight(1f)) { viewModel.end = it }
     }
     if (!audioOnly && video.subtitles.isNotEmpty()) {
         Picker(
-            label = "Subtítulos dentro del vídeo",
-            options = listOf<Pair<String?, String>>(null to "Sin subtítulos") +
+            label = stringResource(R.string.subtitles),
+            options = listOf<Pair<String?, String>>(null to stringResource(R.string.subtitles_none)) +
                 video.subtitles.map { it to languageName(it) },
             selected = viewModel.subtitle,
             enabled = idle,
             onSelect = { viewModel.subtitle = it }
         )
     }
-    Option("Guardar título y autor en el archivo", viewModel.addMetadata, idle) { viewModel.addMetadata = it }
+    Option(stringResource(R.string.option_metadata), viewModel.addMetadata, idle) { viewModel.addMetadata = it }
     // WAV has nowhere to put a picture.
     if (!(audioOnly && viewModel.audioFormat == "wav") && video.covers.isNotEmpty()) {
-        Option("Añadir la portada al archivo", viewModel.addCover, idle) { viewModel.addCover = it }
+        Option(stringResource(R.string.option_cover), viewModel.addCover, idle) { viewModel.addCover = it }
     }
 }
 
@@ -456,7 +461,7 @@ private fun <T> Picker(
 }
 
 private fun languageName(code: String): String {
-    val spanish = Locale("es")
-    val name = Locale.forLanguageTag(code.replace('_', '-')).getDisplayName(spanish)
-    return if (name.isBlank() || name == code) code else "${name.replaceFirstChar { it.uppercase(spanish) }} ($code)"
+    val locale = Locale.getDefault()
+    val name = Locale.forLanguageTag(code.replace('_', '-')).getDisplayName(locale)
+    return if (name.isBlank() || name == code) code else "${name.replaceFirstChar { it.uppercase(locale) }} ($code)"
 }

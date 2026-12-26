@@ -38,54 +38,54 @@ private val NETWORK_ERRORS = arrayOf(
 private val NO_VIDEO_ERRORS = arrayOf("no video", "unsupported url", "/photo/")
 
 /**
- * Explains in Spanish why a download failed.
+ * Explains to the user why a download failed.
  *
  * @param site the network of the link, if it has accounts
  * @param usedAccount the user's session was already tried
  */
-internal fun downloadError(output: String, site: Site?, usedAccount: Boolean = false): String {
+internal fun downloadError(output: String, site: Site?, usedAccount: Boolean = false): Msg {
     val error = finalError(output)
     fun mentions(vararg texts: String) = texts.any { error.contains(it, ignoreCase = true) }
     return when {
-        mentions("drm") -> "Este contenido está protegido por DRM y no se puede descargar."
-        mentions("no space left") -> "No queda espacio libre en el teléfono."
+        mentions("drm") -> Msg(R.string.error_drm)
+        mentions("no space left") -> Msg(R.string.error_space)
         mentions("permission denied", "read-only file system") ->
-            "El teléfono no permite guardar en la carpeta de descargas. Revisa los permisos de VortexWC."
+            Msg(R.string.error_folder_permission)
         mentions("not a bot") ->
-            "YouTube pide comprobar que no eres un robot y ha rechazado la descarga. Espera un rato o prueba con otra conexión (wifi o datos)."
+            Msg(R.string.error_robot)
         mentions("http error 429", "too many requests", "rate-limit", "rate limit") ->
-            "La web ha recibido demasiadas peticiones desde tu conexión. Espera un rato e inténtalo de nuevo."
+            Msg(R.string.error_too_many)
         mentions("confirm your age", "age-restricted", "inappropriate for some users") && site == null ->
-            "Este vídeo tiene restricción de edad y exige una cuenta, así que no se puede descargar."
+            Msg(R.string.error_age)
         mentions("your country", "geo restrict", "geo-restrict", "your location") ->
-            "Este contenido no está disponible en tu país."
-        mentions("premieres in", "will begin in", "live event will") -> "Este vídeo todavía no se ha emitido."
-        mentions(*NETWORK_ERRORS) -> "No hay conexión o la web no responde. Comprueba internet e inténtalo de nuevo."
+            Msg(R.string.error_country)
+        mentions("premieres in", "will begin in", "live event will") -> Msg(R.string.error_premiere)
+        mentions(*NETWORK_ERRORS) -> Msg(R.string.error_network)
         usedAccount && site != null && output.contains("cookies are no longer valid", ignoreCase = true) ->
-            "Tu sesión de ${site.name} ha caducado. Vuelve a conectarla en «Mis cuentas»."
+            Msg(R.string.error_session_expired, site.name)
         site != null && mentions("login", "log in", "logged in", "authentication", "cookies", "private") ->
             if (usedAccount) {
-                "Lo hemos intentado con tu cuenta de ${site.name} y tampoco deja verlo. Comprueba en ${site.name} que esa cuenta puede abrir este enlace."
+                Msg(R.string.error_account_not_enough, site.name)
             } else {
-                "${site.name} exige una cuenta que pueda ver este contenido. Si tienes una, conéctala en «Mis cuentas»."
+                Msg(R.string.error_account_needed, site.name)
             }
         // Updating yt-dlp does not help: Vimeo also answers this for some public videos.
         error.startsWith("[vimeo]") && mentions("http error 401") ->
-            "Vimeo ha rechazado la descarga de este vídeo. Puede ser privado o no permitir descargas desde VortexWC."
-        mentions("private video", "video is private") -> "Este vídeo es privado."
-        mentions("members-only", "join this channel") -> "Este vídeo es solo para miembros del canal."
+            Msg(R.string.error_vimeo)
+        mentions("private video", "video is private") -> Msg(R.string.error_private)
+        mentions("members-only", "join this channel") -> Msg(R.string.error_members)
         mentions("video unavailable", "video is unavailable", "not available", "has been removed", "http error 404") &&
             !mentions("requested format") ->
-            "Este vídeo no está disponible: puede que lo hayan borrado o que el enlace sea incorrecto."
-        mentions(*NO_VIDEO_ERRORS) -> "No encontramos vídeos ni fotos en este enlace."
+            Msg(R.string.error_unavailable)
+        mentions(*NO_VIDEO_ERRORS) -> Msg(R.string.error_nothing_found)
         mentions("postprocessing", "ffmpeg", "conversion failed") ->
-            "El archivo se descargó, pero no se pudo convertir. Prueba con otra calidad o formato."
+            Msg(R.string.error_convert)
         mentions(
             "precondition check failed", "http error 400", "http error 403", "unable to extract",
             "failed to extract", "requested format", "unable to download",
-        ) -> "La web ha rechazado la descarga; puede que haya cambiado algo. Pulsa «Actualizar motor», abajo, e inténtalo de nuevo."
-        error.isEmpty() -> "No se pudo descargar. Inténtalo de nuevo."
-        else -> "No se pudo descargar. Detalle: ${detail(error)}"
+        ) -> Msg(R.string.error_refused)
+        error.isEmpty() -> Msg(R.string.error_download)
+        else -> Msg(R.string.error_download_detail, detail(error))
     }
 }
 
