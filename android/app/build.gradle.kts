@@ -54,8 +54,8 @@ android {
         applicationId = "com.vortexwc.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.4.0"
+        versionCode = 9
+        versionName = "1.4.1"
         buildConfigField("String", "YTDLP_VERSION", "\"$ytDlpVersion\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
