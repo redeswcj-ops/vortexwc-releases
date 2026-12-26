@@ -69,6 +69,9 @@ internal fun downloadError(output: String, site: Site?, usedAccount: Boolean = f
             } else {
                 "${site.name} exige una cuenta que pueda ver este contenido. Si tienes una, conéctala en «Mis cuentas»."
             }
+        // Updating yt-dlp does not help: Vimeo also answers this for some public videos.
+        error.startsWith("[vimeo]") && mentions("http error 401") ->
+            "Vimeo ha rechazado la descarga de este vídeo. Puede ser privado o no permitir descargas desde VortexWC."
         mentions("private video", "video is private") -> "Este vídeo es privado."
         mentions("members-only", "join this channel") -> "Este vídeo es solo para miembros del canal."
         mentions("video unavailable", "video is unavailable", "not available", "has been removed", "http error 404") &&
