@@ -59,7 +59,7 @@ class MainViewModel(app: Application, private val saved: SavedStateHandle) : And
     var addCover by mutableStateOf(false)
 
     /** Installed yt-dlp, or the result of the last update the user asked for. */
-    var engineStatus by mutableStateOf("Motor yt-dlp ${YtDlp.installedVersion(app) ?: BuildConfig.YTDLP_VERSION}")
+    var engineStatus by mutableStateOf("Motor yt-dlp ${YtDlp.currentVersion(app)}")
         private set
     var updatingEngine by mutableStateOf(false)
         private set

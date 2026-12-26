@@ -163,7 +163,7 @@ private fun LicensesScreen(onClose: () -> Unit) {
 }
 
 @Composable
-private fun Header(title: String, onBack: () -> Unit) {
+internal fun Header(title: String, onBack: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 12.dp, bottom = 8.dp)
@@ -180,7 +180,7 @@ private fun Header(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Link(text: String, url: String) {
+internal fun Link(text: String, url: String) {
     val context = LocalContext.current
     Text(
         text = text,

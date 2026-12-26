@@ -40,6 +40,9 @@ object YtDlp {
         null // installed by an app version that did not record it
     }
 
+    /** What to show the user: until the first start ends, the version that the APK is about to install. */
+    fun currentVersion(context: Context): String = installedVersion(context) ?: BuildConfig.YTDLP_VERSION
+
     /** Puts the yt-dlp of the APK in place unless the installed one is the same or newer. */
     fun installBundled(context: Context) {
         val installed = installedVersion(context)
